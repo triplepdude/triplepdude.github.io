@@ -1,0 +1,1577 @@
+---
+title: "GIF to PNG Converter and GIF Frame Extractor"
+description: "Convert a GIF to PNG in your browser: every frame or the ones you pick, exact colours, a sprite sheet with JSON, or an animated PNG that keeps its timing."
+category: Image & PDF
+keywords: [gif to png, convert gif to png, gif to png converter, gif frame extractor, extract frames from gif, split gif into frames, gif to sprite sheet, gif to apng, transparent gif to png]
+howto: |
+  ## How to convert a GIF to PNG
+
+  1. Choose a GIF, or drop it on the page. Its frames appear in the film
+     strip with their number, the time each one appears and how long it
+     shows. Click or tap a frame to see it; in the strip, ← and → step
+     through the frames and Space plays them.
+  2. Under **Frames to save**, keep **Every frame**, or pick **The frame
+     shown** or **A range**.
+  3. Choose **PNG files**, **Sprite sheet** or **Animated PNG**, and press
+     **Save**. Several PNG files come in one ZIP file, with a JSON file that
+     lists each frame's time; a single frame can also go on the clipboard
+     with **Copy image**.
+
+  ## Whole frames, exact colours
+
+  Many GIFs store only the part of each frame that changed. Each PNG here is
+  the whole frame as browsers show it, drawn over the frames before it, so
+  you never get fragments. No colour is changed: a frame of at most 256
+  colours becomes a palette PNG of 1, 2, 4 or 8 bits a pixel, the smallest
+  that holds them, and a frame with more (frames can bring their own
+  palettes) becomes RGB, or RGBA where it has transparent pixels. Choose
+  **Full colour** for frames you will edit: an editor may open a palette PNG
+  in an indexed mode, where GIMP, for one, greys out some filters and options
+  until the image is changed to RGB. GIF has no partly transparent pixels, so
+  edges stay as hard as in the GIF.
+
+  ## Timing, loops and layers
+
+  GIF frame delays are whole hundredths of a second, and Chrome, Firefox and
+  Safari play a delay of 0 or 1 hundredth as 0.1 s. The animated PNG and the
+  JSON files get the times as browsers play them, so they run as the GIF
+  does. The animated PNG also plays as many times as the GIF, unless you
+  choose otherwise under **Plays**.
+
+  Some GIFs use frames with no delay as layers: the GIF standard says to go
+  straight on to the next frame, which is how some GIFs show more than 256
+  colours at once. When a GIF has such frames, **Merge frames that have no
+  delay** keeps only the finished pictures. It starts ticked for a GIF made
+  only of such frames that plays once.
+
+  A GIF cut off part way, as an unfinished download is, gives the whole
+  frames before the cut, and the page says how many it read. A damaged frame
+  ends the GIF in the same way.
+
+  ## Sprite sheets
+
+  The sheet puts the frames in rows, about as wide as it is tall unless you
+  set the columns, with clear pixels between them if you ask for spacing.
+  Its JSON is laid out as Aseprite writes it: each frame's place and
+  duration, frames named 0, 1, 2 and so on, and one tag for the whole
+  animation. Phaser's `load.aseprite` and `anims.createFromAseprite` turn it
+  into an animation with the GIF's timing, and PixiJS reads its frames and
+  its `animations` list.
+
+  ## Animated PNG
+
+  APNG has been part of the PNG standard since its third edition (W3C, June
+  2025). As in a GIF, each frame after the first stores only the area that
+  changed, and here every colour is kept exactly. Software that does not know
+  APNG shows the first frame.
+
+  ## Size limits
+
+  One save holds up to 300 MB of files on a phone and 1.5 GB on a computer,
+  and a sprite sheet up to 64 million pixels on a phone. Past that, the page
+  stops and says what to save instead. On an iPhone, Safari puts the file in
+  **Downloads** in the Files app. To turn a GIF into a video, use
+  [GIF to MP4](/gif-to-mp4/), and to make a GIF, use
+  [Video to GIF](/video-to-gif/).
+faq:
+  - q: Is my GIF uploaded anywhere?
+    a: "No. Your browser reads the GIF (where it cannot, [omggif](/assets/vendor/omggif/README.txt), MIT licence, does) and this page's own code writes the PNG files, both loaded from this site. Nothing is sent anywhere or stored."
+  - q: Does converting a GIF to PNG improve its quality?
+    a: "No. PNG keeps every pixel exactly as it is, so each frame looks the same as in the GIF. It cannot bring back colours or soft edges the GIF never had. What you gain is one file per frame, in a format that editors, slide programs and game engines all read."
+  - q: Are the PNG files bigger than the GIF?
+    a: "It depends on how much changes from frame to frame. Each PNG holds a whole frame, while a GIF often stores only the area that changed. Made in Chrome from a 6-second, 640 × 360 test GIF of a box moving across a white screen, the ZIP of 30 PNG files was 3.8 times the size of the GIF; from a 4-second, 480 × 270 dithered test pattern, where most pixels change every frame, it was nearly a fifth smaller. The animated PNG stores only the changes, and was smaller than the GIF in both: by 22% and 27%."
+  - q: Is there a size limit?
+    a: "The page sets no limit on the file size. A frame can have up to 50 million pixels, a ZIP file holds up to 65,534 PNG files, and a sprite sheet can be up to 16,384 pixels each way. A long GIF is read one frame at a time, so it needs little memory until you save it."
+---
+<style>
+.g2p-drop { display: grid; justify-items: center; gap: 10px; margin: 0 0 16px; padding: 20px 14px; border: 2px dashed var(--field-border); border-radius: 12px; background: var(--surface-2); text-align: center; }
+.g2p-drop.is-over { border-color: var(--accent); background: var(--accent-soft); }
+.g2p-drop .actions { justify-content: center; margin: 0; }
+.g2p-drop p { margin: 0; max-width: 62ch; }
+.g2p-drop-title { font-weight: 600; }
+.g2p-head { margin: 0 0 12px; min-width: 0; }
+.g2p-name { margin: 0 0 4px; font-size: 1.15rem; overflow-wrap: anywhere; }
+.g2p-info { margin: 0; color: var(--muted); font-size: 14px; overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
+.g2p-notes { margin: 6px 0 0; overflow-wrap: anywhere; }
+.g2p-reading { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin: 0 0 12px; }
+.g2p-reading progress { flex: 1 1 200px; height: 12px; accent-color: var(--accent); }
+.g2p-reading span { font-size: 14px; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.g2p-view { margin: 0 0 8px; }
+.g2p-stage { display: flex; align-items: center; justify-content: center; min-height: 96px; padding: 8px; border: 1px solid var(--border); border-radius: 10px;
+  background-color: #fff; background-image: linear-gradient(45deg, #d9d9d9 25%, transparent 25%, transparent 75%, #d9d9d9 75%), linear-gradient(45deg, #d9d9d9 25%, transparent 25%, transparent 75%, #d9d9d9 75%);
+  background-size: 16px 16px; background-position: 0 0, 8px 8px; }
+.g2p-stage canvas { display: block; max-width: 100%; max-height: min(55vh, 420px); width: auto; height: auto; object-fit: contain; }
+.g2p-stage canvas.is-pixelated { image-rendering: pixelated; }
+.g2p-caption { margin: 6px 0 0; font-size: 14px; text-align: center; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.g2p-nav { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin: 0 0 10px; }
+.g2p-nav .btn { min-width: 92px; }
+.g2p-strip { position: relative; overflow-x: auto; overflow-y: hidden; margin: 0 0 4px; padding: 6px 0; border: 1px solid var(--border); border-radius: 10px; background: var(--surface-2); outline: none; overscroll-behavior-x: contain; }
+.g2p-strip:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.g2p-track { position: relative; height: 112px; }
+.g2p-cell { position: absolute; top: 0; width: 92px; height: 112px; display: grid; justify-items: center; align-content: start; gap: 1px; padding: 4px 2px; border: 2px solid transparent; border-radius: 8px;
+  color: var(--muted); font-size: 12px; line-height: 1.3; text-align: center; cursor: pointer; touch-action: manipulation; -webkit-user-select: none; user-select: none; font-variant-numeric: tabular-nums; }
+.g2p-cell canvas { display: block; width: auto; height: auto; max-width: 84px; max-height: 50px; margin-bottom: 2px;
+  background-color: #fff; background-image: linear-gradient(45deg, #d9d9d9 25%, transparent 25%, transparent 75%, #d9d9d9 75%), linear-gradient(45deg, #d9d9d9 25%, transparent 25%, transparent 75%, #d9d9d9 75%);
+  background-size: 8px 8px; background-position: 0 0, 4px 4px; }
+.g2p-cell canvas.is-pixelated { image-rendering: pixelated; }
+.g2p-cell b { color: var(--text); font-weight: 600; }
+.g2p-cell.is-sel { background: var(--accent-soft); color: var(--text); }
+.g2p-cell.is-cur { border-color: var(--accent); }
+.g2p-strip:focus-visible .g2p-cell.is-cur { box-shadow: 0 0 0 2px var(--surface), 0 0 0 4px var(--text); }
+.g2p-strip[aria-disabled="true"] .g2p-cell { cursor: default; }
+.g2p-strip-hint { margin: 0 0 16px; }
+.g2p-set { min-width: 0; margin: 0 0 14px; padding: 0; border: 0; }
+.g2p-set legend { margin: 0 0 6px; padding: 0; font-size: 14px; font-weight: 600; }
+.g2p-seg { display: flex; flex-wrap: wrap; gap: 6px; }
+.g2p-seg label { position: relative; display: inline-flex; align-items: center; min-height: 44px; padding: 0 14px; border: 1px solid var(--field-border); border-radius: 8px; background: var(--bg); font-size: 15px; cursor: pointer; }
+.g2p-seg input { position: absolute; width: 1px; height: 1px; margin: 0; opacity: 0; pointer-events: none; }
+.g2p-seg label:has(input:checked) { border-color: var(--accent); background: var(--accent-soft); color: var(--text); font-weight: 600; box-shadow: inset 0 0 0 1px var(--accent); }
+.g2p-seg label:has(input:focus-visible) { outline: 2px solid var(--accent); outline-offset: 2px; }
+.g2p-seg label:has(input:disabled) { opacity: 0.55; cursor: not-allowed; }
+.g2p-range { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 0 14px; margin: -4px 0 6px; }
+.g2p-range .field { margin-bottom: 8px; }
+.g2p-range .hint, .g2p-range .msg { grid-column: 1 / -1; margin: 0 0 10px; }
+.g2p-layers { margin: 0 0 14px; }
+.g2p-layers .check { display: flex; }
+.g2p-layers .hint { margin: 2px 0 0 26px; }
+.g2p-fields { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 0 14px; }
+.g2p-fields .field .msg { margin: 0; }
+.g2p-summary { margin: 4px 0 14px; padding: 10px 14px; background: var(--surface-2); border: 1px solid var(--border); border-radius: 8px; font-size: 15px; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.g2p-summary:empty { display: none; }
+.g2p-progress { display: grid; gap: 6px; margin: 0 0 16px; }
+.g2p-progress progress { width: 100%; height: 12px; accent-color: var(--accent); }
+.g2p-progress span { font-size: 14px; overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
+.g2p-result { margin: 6px 0 0; padding: 14px; border: 1px solid var(--border); border-radius: 10px; }
+.g2p-result h2 { margin: 0 0 6px; font-size: 1.05rem; }
+.g2p-result-text { margin: 0 0 10px; font-size: 15px; overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
+.g2p-result-pic { margin: 0 0 12px; }
+.g2p-result-pic:empty { display: none; }
+.g2p-result-pic img { display: block; max-width: 100%; max-height: 360px; width: auto; height: auto; margin: 0 auto; border-radius: 6px;
+  background-color: #fff; background-image: linear-gradient(45deg, #d9d9d9 25%, transparent 25%, transparent 75%, #d9d9d9 75%), linear-gradient(45deg, #d9d9d9 25%, transparent 25%, transparent 75%, #d9d9d9 75%);
+  background-size: 16px 16px; background-position: 0 0, 8px 8px; }
+.g2p-result-pic img.is-pixelated { image-rendering: pixelated; }
+.g2p-result .actions { margin: 0; }
+.g2p [inert] { opacity: 0.6; }
+@media (max-width: 480px) {
+  .g2p-drop { padding: 16px 10px; }
+  .g2p-seg label { padding: 0 11px; }
+}
+</style>
+
+<div class="g2p" id="g2p">
+  <div class="g2p-drop" id="g2p-drop">
+    <p class="g2p-drop-title">Drop a GIF here</p>
+    <div class="actions">
+      <button class="btn" type="button" id="g2p-open" aria-describedby="g2p-drop-hint">Choose a GIF…</button>
+    </div>
+    <input type="file" id="g2p-file" hidden accept="image/gif,.gif">
+    <p class="hint" id="g2p-drop-hint">Animated or still, of any size. It is read on this device and never uploaded.</p>
+  </div>
+  <p class="msg error" id="g2p-file-error" aria-live="polite"></p>
+
+  <section class="g2p-work" id="g2p-work" aria-labelledby="g2p-name" hidden>
+    <div class="g2p-head">
+      <h2 class="g2p-name" id="g2p-name"></h2>
+      <p class="g2p-info" id="g2p-info"></p>
+      <p class="hint g2p-notes" id="g2p-notes" hidden></p>
+    </div>
+    <div class="g2p-reading" id="g2p-reading" hidden>
+      <progress id="g2p-read-bar" max="1000" aria-labelledby="g2p-read-text"></progress>
+      <span id="g2p-read-text"></span>
+      <button class="btn secondary small" type="button" id="g2p-stop">Stop reading</button>
+    </div>
+
+    <figure class="g2p-view">
+      <div class="g2p-stage"><canvas id="g2p-canvas" width="1" height="1" role="img" aria-labelledby="g2p-caption"></canvas></div>
+      <figcaption class="g2p-caption" id="g2p-caption"></figcaption>
+    </figure>
+    <div class="g2p-frames" id="g2p-frames">
+      <div class="g2p-nav">
+        <button class="btn secondary small" type="button" id="g2p-prev">Previous</button>
+        <button class="btn secondary small" type="button" id="g2p-play" aria-pressed="false">Play</button>
+        <button class="btn secondary small" type="button" id="g2p-next">Next</button>
+      </div>
+      <div class="g2p-strip" id="g2p-strip" role="listbox" tabindex="0" aria-label="Frames" aria-multiselectable="true" aria-describedby="g2p-strip-hint">
+        <div class="g2p-track" id="g2p-track"></div>
+      </div>
+      <p class="hint g2p-strip-hint" id="g2p-strip-hint">Click or tap a frame to show it. In the strip, ← and → step through the frames, Space plays them, and Home and End go to the first and last.</p>
+    </div>
+
+    <div class="g2p-opts" id="g2p-opts">
+      <fieldset class="g2p-set" id="g2p-pick-set">
+        <legend>Frames to save</legend>
+        <div class="g2p-seg">
+          <label><input type="radio" name="g2p-pick" value="all" checked autocomplete="off"><span id="g2p-pick-all">Every frame</span></label>
+          <label><input type="radio" name="g2p-pick" value="one" autocomplete="off"><span id="g2p-pick-one">The frame shown</span></label>
+          <label><input type="radio" name="g2p-pick" value="range" autocomplete="off"><span>A range</span></label>
+        </div>
+      </fieldset>
+      <div class="g2p-range" id="g2p-range" hidden>
+        <div class="field">
+          <label for="g2p-from">From frame</label>
+          <input type="text" id="g2p-from" inputmode="numeric" autocomplete="off" spellcheck="false" aria-describedby="g2p-range-hint">
+        </div>
+        <div class="field">
+          <label for="g2p-to">To frame</label>
+          <input type="text" id="g2p-to" inputmode="numeric" autocomplete="off" spellcheck="false" aria-describedby="g2p-range-hint">
+        </div>
+        <p class="hint" id="g2p-range-hint">Or click or tap a frame in the strip to move the nearer end of the range there. With the keyboard, Shift with ← or → stretches it.</p>
+        <p class="msg error" id="g2p-range-error" aria-live="polite"></p>
+      </div>
+      <div class="g2p-layers" id="g2p-layers-row" hidden>
+        <label class="check"><input type="checkbox" id="g2p-layers" autocomplete="off" aria-describedby="g2p-layers-hint"> Merge frames that have no delay into the frame after them</label>
+        <p class="hint" id="g2p-layers-hint"></p>
+      </div>
+
+      <fieldset class="g2p-set" id="g2p-as-set">
+        <legend>Save as</legend>
+        <div class="g2p-seg">
+          <label><input type="radio" name="g2p-as" value="png" checked autocomplete="off"><span>PNG files</span></label>
+          <label><input type="radio" name="g2p-as" value="sheet" autocomplete="off"><span>Sprite sheet</span></label>
+          <label><input type="radio" name="g2p-as" value="apng" autocomplete="off"><span>Animated PNG</span></label>
+        </div>
+      </fieldset>
+      <div class="g2p-fields">
+        <div class="field">
+          <label for="g2p-colours">Colours</label>
+          <select id="g2p-colours" autocomplete="off" aria-describedby="g2p-colours-hint">
+            <option value="auto" selected>Exact (smallest)</option>
+            <option value="full">Full colour (editing)</option>
+          </select>
+          <span class="hint" id="g2p-colours-hint">Exact: a palette PNG wherever the colours fit, every pixel kept.</span>
+        </div>
+        <div class="field" id="g2p-cols-field" hidden>
+          <label for="g2p-cols">Columns</label>
+          <input type="text" id="g2p-cols" inputmode="numeric" autocomplete="off" spellcheck="false" placeholder="Auto" aria-describedby="g2p-cols-hint">
+          <span class="hint" id="g2p-cols-hint">Empty: about as wide as tall.</span>
+          <p class="msg error" id="g2p-cols-error" aria-live="polite"></p>
+        </div>
+        <div class="field" id="g2p-gap-field" hidden>
+          <label for="g2p-gap">Spacing in pixels</label>
+          <input type="text" id="g2p-gap" inputmode="numeric" autocomplete="off" spellcheck="false" value="0" aria-describedby="g2p-gap-hint">
+          <span class="hint" id="g2p-gap-hint">Clear pixels between frames, 0 to 64.</span>
+          <p class="msg error" id="g2p-gap-error" aria-live="polite"></p>
+        </div>
+        <div class="field" id="g2p-plays-field" hidden>
+          <label for="g2p-plays">Plays</label>
+          <select id="g2p-plays" autocomplete="off" aria-describedby="g2p-plays-hint">
+            <option value="gif" selected>As the GIF</option>
+            <option value="0">Forever</option>
+            <option value="1">Once</option>
+            <option value="2">2 times</option>
+            <option value="3">3 times</option>
+            <option value="5">5 times</option>
+            <option value="10">10 times</option>
+          </select>
+          <span class="hint" id="g2p-plays-hint"></span>
+        </div>
+      </div>
+    </div>
+
+    <p class="g2p-summary" id="g2p-summary"></p>
+    <div class="actions">
+      <button class="btn" type="button" id="g2p-save" disabled>Save</button>
+      <button class="btn secondary" type="button" id="g2p-cancel" hidden>Cancel</button>
+    </div>
+    <div class="g2p-progress" id="g2p-progress" hidden>
+      <progress id="g2p-bar" max="1000" aria-labelledby="g2p-progress-text"></progress>
+      <span id="g2p-progress-text"></span>
+    </div>
+    <p class="msg error" id="g2p-error" role="alert"></p>
+    <section class="g2p-result" id="g2p-result" aria-labelledby="g2p-result-h" hidden>
+      <h2 id="g2p-result-h">Saved</h2>
+      <p class="g2p-result-text" id="g2p-result-text"></p>
+      <div class="g2p-result-pic" id="g2p-result-pic"></div>
+      <div class="actions" id="g2p-result-actions"></div>
+    </section>
+  </section>
+  <p class="visually-hidden" id="g2p-status" role="status"></p>
+</div>
+
+<script>
+(function () {
+  'use strict';
+  var GIF_URL = new URL({{ '/assets/js/gif-frames.js' | relative_url | jsonify }}, location.href).href;
+  var PNG_URL = new URL({{ '/assets/js/png-kit.js' | relative_url | jsonify }}, location.href).href;
+  var ZIP_URL = new URL({{ '/assets/js/zip.js' | relative_url | jsonify }}, location.href).href;
+  var APP_URL = {{ page.url | absolute_url | jsonify }};
+  {% raw %}
+  var TOUCH = !!(window.matchMedia && window.matchMedia('(pointer: coarse)').matches);
+  // The files of one save are held in memory, and a ZIP file needs as much again: a phone stops
+  // at 300 MB of them, a computer at 1.5 GB.
+  var MAX_BYTES = TOUCH ? 300e6 : 1.5e9, MAX_TEXT = TOUCH ? '300 MB' : '1.5 GB';
+  var MAX_SIDE = 16384;                          // a sprite sheet's width and height
+  var MAX_SHEET = TOUCH ? 64e6 : 268435456;      // and its pixels (one row of frames is held at a time)
+  var MAX_ZIP = 65534;                           // PNG files in a ZIP: 65,535 entries, one is the JSON
+  var THUMB_BYTES = (TOUCH ? 24 : 64) * 1048576; // thumbnails of every frame, for the strip
+  var PREVIEW_PIXELS = 16777216;                 // larger frames are shown scaled down (Safari's canvas limit)
+  var BIG_ON_PHONE = 96e6;                       // larger GIFs are read with omggif on a phone: ImageDecoder holds the whole file
+  var CELL = 96;                                 // a strip cell's width, CSS pixels
+  var nf = new Intl.NumberFormat('en-GB');
+  var CAN_COPY = !!(window.isSecureContext && navigator.clipboard && navigator.clipboard.write && typeof ClipboardItem === 'function');
+
+  function $(id) { return document.getElementById(id); }
+  var dom = {
+    drop: $('g2p-drop'), open: $('g2p-open'), file: $('g2p-file'), fileError: $('g2p-file-error'), work: $('g2p-work'),
+    name: $('g2p-name'), info: $('g2p-info'), notes: $('g2p-notes'), reading: $('g2p-reading'), readBar: $('g2p-read-bar'),
+    readText: $('g2p-read-text'), stop: $('g2p-stop'), canvas: $('g2p-canvas'), caption: $('g2p-caption'), frames: $('g2p-frames'),
+    prev: $('g2p-prev'), play: $('g2p-play'), next: $('g2p-next'), strip: $('g2p-strip'), track: $('g2p-track'),
+    opts: $('g2p-opts'), pickAll: $('g2p-pick-all'), pickOne: $('g2p-pick-one'), pickSet: $('g2p-pick-set'), range: $('g2p-range'),
+    from: $('g2p-from'), to: $('g2p-to'), rangeError: $('g2p-range-error'), layersRow: $('g2p-layers-row'), layers: $('g2p-layers'),
+    layersHint: $('g2p-layers-hint'), asSet: $('g2p-as-set'), colours: $('g2p-colours'), colsField: $('g2p-cols-field'), cols: $('g2p-cols'),
+    colsError: $('g2p-cols-error'), gapField: $('g2p-gap-field'), gap: $('g2p-gap'), gapError: $('g2p-gap-error'),
+    playsField: $('g2p-plays-field'), plays: $('g2p-plays'), playsHint: $('g2p-plays-hint'), summary: $('g2p-summary'),
+    save: $('g2p-save'), cancel: $('g2p-cancel'), progress: $('g2p-progress'), bar: $('g2p-bar'), progressText: $('g2p-progress-text'),
+    error: $('g2p-error'), result: $('g2p-result'), resultText: $('g2p-result-text'), resultPic: $('g2p-result-pic'),
+    resultActions: $('g2p-result-actions'), status: $('g2p-status'),
+  };
+  var ctx = dom.canvas.getContext('2d');
+
+  var G = null;            // the GIF that is open (see openFile)
+  var seq = 0, busy = false, job = null, result = null;
+  var view = { cur: 0, anchor: 0, mode: 'all', from: 0, to: 0, playing: false, timer: 0, want: -1, shown: -1 };
+  var CANCELLED = { cancelled: true };
+
+  // ---------- Small helpers ----------
+  function setText(el, text) { if (el.textContent !== text) el.textContent = text; }
+  function say(text) { setText(dom.status, text); }
+  function plural(n, one, many) { return nf.format(n) + ' ' + (n === 1 ? one : many); }
+  function fmtBytes(n) {
+    if (n < 1000) return nf.format(n) + (n === 1 ? ' byte' : ' bytes');
+    if (n < 1e6) return (n / 1000).toFixed(n < 1e4 ? 1 : 0) + ' KB';
+    if (n < 1e9) return (n / 1e6).toFixed(n < 1e7 ? 2 : 1) + ' MB';
+    return (n / 1e9).toFixed(2) + ' GB';
+  }
+  function secs(ms) {
+    if (ms < 60000) return (ms / 1000).toFixed(2) + ' s';
+    var cs = Math.round(ms / 10), h = Math.floor(cs / 360000), m = Math.floor(cs / 6000) % 60, s = ((cs % 6000) / 100).toFixed(2);
+    return (h ? h + ' h ' : '') + m + ' min ' + s + ' s';
+  }
+  function spoken(ms) {
+    var cs = Math.round(ms / 10), h = Math.floor(cs / 360000), m = Math.floor(cs / 6000) % 60, s = (cs % 6000) / 100, out = [];
+    if (h) out.push(h + (h === 1 ? ' hour' : ' hours'));
+    if (m) out.push(m + (m === 1 ? ' minute' : ' minutes'));
+    if (s || !out.length) out.push(String(s) + (s === 1 ? ' second' : ' seconds'));
+    return out.join(' ');
+  }
+  function playsText(n) { return n === Infinity || n === 0 ? 'loops forever' : n === 1 ? 'plays once' : 'plays ' + nf.format(n) + ' times'; }
+  // The GIF's name without its extension, safe for a file name, cut by code points (never inside a
+  // character such as an emoji).
+  function baseName(name) {
+    var b = String(name || '').replace(/\.[^.]{1,5}$/, '').replace(/[\u0000-\u001f\u007f<>:"/\\|?*]+/g, '').trim();
+    return Array.from(b || 'animation').slice(0, 100).join('').trim() || 'animation';
+  }
+  // A second press within 1.5 s on the same thing is a double click: ignored.
+  function tooSoon(btn, what) {
+    var now = Date.now();
+    if (btn._g2pWhat === what && now - btn._g2pAt < 1500) return true;
+    btn._g2pWhat = what;
+    btn._g2pAt = now;
+    return false;
+  }
+  function loadScript(url) {
+    loadScript.cache = loadScript.cache || new Map();
+    if (loadScript.cache.has(url)) return loadScript.cache.get(url);
+    var p = new Promise(function (resolve, reject) {
+      var s = document.createElement('script');
+      s.src = url;
+      s.onload = function () { resolve(); };
+      s.onerror = function () { loadScript.cache.delete(url); s.remove(); reject(new Error('load')); };
+      document.head.appendChild(s);
+    });
+    loadScript.cache.set(url, p);
+    return p;
+  }
+  function needs(url, global) {
+    return loadScript(url).then(function () { if (!window[global]) { loadScript.cache.delete(url); throw new Error('load'); } });
+  }
+  function userError(text) { var e = new Error(text); e.user = true; return e; }
+  function radio(name) { var r = document.querySelector('input[name="' + name + '"]:checked'); return r ? r.value : ''; }
+  function setRadio(name, value) { var r = document.querySelector('input[name="' + name + '"][value="' + value + '"]'); if (r) r.checked = true; }
+  function race(p, j) { return Promise.race([p, j.stop]); }
+
+  // A whole number typed in any common way: digits (also full-width and Arabic-Indic ones), with
+  // thousands separators only between groups of three digits (1,000 · 1.000 · 1 000 · 1'000 ·
+  // 1٬000), the first group never starting with 0. A decimal part (1,5 · 2.25 · 1٫5 · 0,500, which
+  // is a half where the comma marks decimals), a sign or a letter is refused. Over-long text is
+  // refused before it is read.
+  var GROUPS = ',. \u00a0\u202f\'\u2019\u066c'; // with the no-break spaces of French and Swiss typing
+  function digitOf(c) {
+    if (c >= 48 && c <= 57) return c - 48;
+    if (c >= 0xFF10 && c <= 0xFF19) return c - 0xFF10;
+    if (c >= 0x660 && c <= 0x669) return c - 0x660;
+    if (c >= 0x6F0 && c <= 0x6F9) return c - 0x6F0;
+    return -1;
+  }
+  function readWhole(text) {
+    var s = String(text == null ? '' : text);
+    if (s.length > 40) return { error: 'chars' };
+    s = s.trim();
+    if (!s) return { error: 'empty' };
+    var groups = [''], sep = '';
+    for (var i = 0; i < s.length; i++) {
+      var d = digitOf(s.charCodeAt(i));
+      if (d >= 0) { groups[groups.length - 1] += d; continue; }
+      var ch = s.charAt(i);
+      if (GROUPS.indexOf(ch) < 0 || !groups[groups.length - 1] || (sep && sep !== ch)) return { error: 'chars' };
+      sep = ch;
+      groups.push('');
+    }
+    if (groups.length > 1 && (groups[0].length > 3 || groups[0].charAt(0) === '0' || groups.slice(1).some(function (g) { return g.length !== 3; }))) return { error: 'chars' };
+    var all = groups.join('');
+    if (!all || all.length > 12) return { error: 'chars' };
+    return { n: parseInt(all, 10) };
+  }
+
+  // ---------- The frames of the open GIF ----------
+  function duration(i) { return TTGif.playedDuration(G.info.frames[i].delay); }
+  // The frames that can be shown and saved: all those read, or with layers merged, only those that
+  // have a delay (and the last), each showing what the layers before it built.
+  function rebuildList() {
+    var list = [], starts = [], t = 0, n = G.readable;
+    for (var i = 0; i < n; i++) {
+      if (G.merge && G.info.frames[i].delay === 0 && i < n - 1) continue;
+      list.push(i);
+      starts.push(t);
+      t += duration(i);
+    }
+    G.list = list;
+    G.starts = starts;
+    G.total = t;
+    G.posOf = new Map();
+    list.forEach(function (g, k) { G.posOf.set(g, k); });
+  }
+  // The position in the list of the first frame at or after GIF frame g (the frame that shows it).
+  function posAtOrAfter(g) {
+    var list = G.list, lo = 0, hi = list.length - 1;
+    if (g > list[hi]) return hi;
+    while (lo < hi) { var mid = (lo + hi) >> 1; if (list[mid] < g) lo = mid + 1; else hi = mid; }
+    return lo;
+  }
+  function posAtOrBefore(g) {
+    var list = G.list, lo = 0, hi = list.length - 1;
+    if (g < list[0]) return 0;
+    while (lo < hi) { var mid = (lo + hi + 1) >> 1; if (list[mid] > g) hi = mid - 1; else lo = mid; }
+    return lo;
+  }
+  function curPos() { return posAtOrAfter(view.cur); }
+  // The chosen frames as list positions, { a, b }, or null while the range has a mistake.
+  function chosen() {
+    var n = G.list.length;
+    if (view.mode === 'one') { var k = curPos(); return { a: k, b: k }; }
+    if (view.mode === 'range') {
+      if (view.rangeError) return null;
+      var a = posAtOrAfter(view.from), b = posAtOrBefore(view.to);
+      return a <= b ? { a: a, b: b } : null;
+    }
+    return { a: 0, b: n - 1 };
+  }
+  function chosenFrames() {
+    var c = chosen();
+    return c ? G.list.slice(c.a, c.b + 1) : [];
+  }
+  function pad(i) {
+    var s = String(i + 1), w = Math.max(3, String(G.info.frameCount).length);
+    while (s.length < w) s = '0' + s;
+    return s;
+  }
+  function frameName(i) { return G.info.frameCount === 1 ? G.base + '.png' : G.base + '-frame-' + pad(i) + '.png'; }
+  function rangeName(list) { return list.length === 1 ? 'frame ' + nf.format(list[0] + 1) : 'frames ' + nf.format(list[0] + 1) + '–' + nf.format(list[list.length - 1] + 1); }
+
+  // ---------- Settings, read from the controls every time ----------
+  function fieldError(input, errEl, hintId, text) {
+    setText(errEl, text);
+    if (text) {
+      input.setAttribute('aria-invalid', 'true');
+      input.setAttribute('aria-describedby', errEl.id + ' ' + hintId);
+    } else {
+      input.removeAttribute('aria-invalid');
+      input.setAttribute('aria-describedby', hintId);
+    }
+  }
+  function readRange() {
+    var n = G.readable, from = readWhole(dom.from.value), to = readWhole(dom.to.value), text = '', bad = null;
+    var limits = 'Enter frame numbers from 1 to ' + nf.format(n) + '.';
+    if (from.error) { text = from.error === 'empty' ? 'Enter the first frame to save. ' + limits : 'The first frame is not a whole number. ' + limits; bad = dom.from; }
+    else if (to.error) { text = to.error === 'empty' ? 'Enter the last frame to save. ' + limits : 'The last frame is not a whole number. ' + limits; bad = dom.to; }
+    else if (from.n < 1 || from.n > n) { text = 'There is no frame ' + nf.format(from.n) + ': ' + (n === 1 ? 'the GIF has 1 frame.' : 'the GIF has frames 1 to ' + nf.format(n) + '.'); bad = dom.from; }
+    else if (to.n < 1 || to.n > n) { text = 'There is no frame ' + nf.format(to.n) + ': ' + (n === 1 ? 'the GIF has 1 frame.' : 'the GIF has frames 1 to ' + nf.format(n) + '.'); bad = dom.to; }
+    else if (from.n > to.n) { text = 'The first frame, ' + nf.format(from.n) + ', comes after the last, ' + nf.format(to.n) + '.'; bad = dom.to; }
+    else {
+      view.from = from.n - 1;
+      view.to = to.n - 1;
+      if (G.merge && posAtOrAfter(view.from) > posAtOrBefore(view.to)) { text = 'Frames ' + nf.format(from.n) + ' to ' + nf.format(to.n) + ' are layers merged into frame ' + nf.format(G.list[posAtOrAfter(view.from)] + 1) + ': include it.'; bad = dom.to; }
+    }
+    view.rangeError = text;
+    [dom.from, dom.to].forEach(function (x) {
+      if (x === bad) {
+        x.setAttribute('aria-invalid', 'true');
+        x.setAttribute('aria-describedby', 'g2p-range-error g2p-range-hint');
+      } else {
+        x.removeAttribute('aria-invalid');
+        x.setAttribute('aria-describedby', 'g2p-range-hint');
+      }
+    });
+    setText(dom.rangeError, text);
+  }
+  function writeRange() {
+    dom.from.value = String(view.from + 1);
+    dom.to.value = String(view.to + 1);
+    readRange();
+  }
+  function settings() {
+    var as = radio('g2p-as'), errors = [], cols = 0, gap = 0;
+    if (as !== 'sheet' && as !== 'apng') as = 'png';
+    var colours = dom.colours.value === 'full' ? 'full' : 'auto';
+    var plays = ['gif', '0', '1', '2', '3', '5', '10'].indexOf(dom.plays.value) >= 0 ? dom.plays.value : 'gif';
+    var frames = G && !G.reading && G.list ? chosenFrames() : [];
+    if (view.mode === 'range' && view.rangeError) errors.push(dom.from.getAttribute('aria-invalid') === 'true' ? dom.from : dom.to);
+    var n = frames.length;
+    if (as === 'sheet') {
+      var c = readWhole(dom.cols.value), cText = '', gText = '';
+      if (c.error === 'empty') cols = 0;
+      else if (c.error || c.n < 1 || c.n > Math.max(1, n)) cText = 'Enter a whole number of columns from 1 to ' + nf.format(Math.max(1, n)) + ', or leave it empty for a sheet about as wide as it is tall.';
+      else cols = c.n;
+      var g = readWhole(dom.gap.value);
+      if (g.error === 'empty') gap = 0;
+      else if (g.error || g.n > 64) gText = 'Enter the spacing as a whole number of pixels from 0 to 64.';
+      else gap = g.n;
+      fieldError(dom.cols, dom.colsError, 'g2p-cols-hint', cText);
+      fieldError(dom.gap, dom.gapError, 'g2p-gap-hint', gText);
+      if (cText) errors.push(dom.cols);
+      if (gText) errors.push(dom.gap);
+    }
+    var st = { as: as, colours: colours, plays: plays, frames: frames, cols: cols, gap: gap, errors: errors };
+    if (G && G.info && as === 'sheet' && n) {
+      var tw = G.info.width, th = G.info.height;
+      st.columns = cols || Math.max(1, Math.min(n, Math.round(Math.sqrt(n * th / tw)) || 1));
+      st.rows = Math.ceil(n / st.columns);
+      st.sheetW = st.columns * tw + (st.columns - 1) * gap;
+      st.sheetH = st.rows * th + (st.rows - 1) * gap;
+    }
+    st.key = G ? [G.id, G.merge ? 'm' : '', view.mode, n ? frames[0] + '-' + frames[n - 1] + ':' + n : '', as, colours,
+      as === 'sheet' ? st.columns + 'x' + gap : '', as === 'apng' ? plays : ''].join('|') : '';
+    return st;
+  }
+  // Why the save cannot start with these settings, or ''.
+  function blocker(st) {
+    var n = st.frames.length;
+    if (!n) return '';
+    if (st.as === 'apng' && n < 2) return 'An animated PNG needs two frames or more: choose Every frame or a range.';
+    if (st.as === 'png' && n > MAX_ZIP) return 'A ZIP file holds at most ' + nf.format(MAX_ZIP) + ' PNG files: choose a range of frames.';
+    if (st.as === 'sheet' && st.sheetW) {
+      if (st.sheetW > MAX_SIDE || st.sheetH > MAX_SIDE) return 'The sheet would be ' + nf.format(st.sheetW) + ' × ' + nf.format(st.sheetH) + ' pixels, and a side can be at most ' + nf.format(MAX_SIDE) + ': ' + (st.sheetW > MAX_SIDE && st.sheetH <= MAX_SIDE ? 'choose fewer columns' : st.sheetH > MAX_SIDE && st.sheetW <= MAX_SIDE ? 'choose more columns' : 'choose fewer frames') + '.';
+      if (st.sheetW * st.sheetH > MAX_SHEET) return 'The sheet would have ' + nf.format(Math.round(st.sheetW * st.sheetH / 1e6)) + ' million pixels, more than ' + (TOUCH ? 'a phone' : 'this page') + ' can make at once (' + nf.format(Math.round(MAX_SHEET / 1e6)) + ' million): choose fewer frames.';
+    }
+    return '';
+  }
+
+  // ---------- Showing the GIF ----------
+  function el(tag, cls, text) {
+    var x = document.createElement(tag);
+    if (cls) x.className = cls;
+    if (text != null) x.textContent = text;
+    return x;
+  }
+  function infoText() {
+    var i = G.info, bits = [fmtBytes(i.size), i.width + ' × ' + i.height + ' px', plural(i.frameCount, 'frame', 'frames')];
+    if (i.frameCount > 1) bits.push(secs(i.duration), playsText(i.plays));
+    return bits.join(' · ');
+  }
+  function notesText() {
+    var i = G.info, notes = [];
+    if (G.stopped) notes.push('Reading was stopped after frame ' + nf.format(G.readable) + ': only frames 1 to ' + nf.format(G.readable) + ' can be shown and saved.');
+    else if (G.damagedAt != null) notes.push('Frame ' + nf.format(G.damagedAt + 1) + ' is damaged, so ' + (G.damagedAt === 1 ? 'only frame 1, before it, was read.' : 'only the ' + nf.format(G.damagedAt) + ' frames before it were read.'));
+    else if (i.partialFrame) notes.push('The file is cut off in frame ' + nf.format(i.frameCount + 1) + ': ' + (i.frameCount === 1 ? 'the whole frame before it was read.' : 'the ' + nf.format(i.frameCount) + ' whole frames before it were read.'));
+    else if (i.truncated) notes.push('The file ends early, after frame ' + nf.format(i.frameCount) + ': if it had more frames, they are missing.');
+    if (G.big) notes.push('A GIF this large may not fit in a phone’s memory; a computer is safer.');
+    return notes.join(' ');
+  }
+  function renderHead() {
+    setText(dom.name, G.name);
+    setText(dom.info, infoText());
+    var notes = G.reading ? '' : notesText();
+    setText(dom.notes, notes);
+    dom.notes.hidden = !notes;
+  }
+  function renderCaption() {
+    if (!G || !G.list || !G.list.length) { setText(dom.caption, ''); return; }
+    var k = curPos(), g = G.list[k], d = G.info.frames[g].delay, n = G.list.length;
+    var first = k > 0 ? G.list[k - 1] + 2 : 1, layers = G.merge && first <= g ? (first === g ? ' (with layer ' + nf.format(g) + ')' : ' (with layers ' + nf.format(first) + '–' + nf.format(g) + ')') : '';
+    var text = 'Frame ' + nf.format(g + 1) + layers +
+      (n !== G.info.frameCount || G.merge ? ', ' + nf.format(k + 1) + ' of ' + nf.format(n) : ' of ' + nf.format(n));
+    if (G.info.frameCount > 1) text += ' · at ' + secs(G.starts[k]) + ' · shows for ' + secs(duration(g)) + (d <= 1 ? ' (the file says ' + secs(d * 10) + ')' : '');
+    setText(dom.caption, text);
+  }
+
+  // The film strip: a list box whose cells are made only where they can be seen (and the current
+  // one, which aria-activedescendant names), so that a GIF of many thousands of frames stays light.
+  var cells = new Map(), stripQueued = false;
+  function stripSoon() {
+    if (stripQueued) return;
+    stripQueued = true;
+    requestAnimationFrame(function () { stripQueued = false; renderStrip(); });
+  }
+  function cellLabel(k) {
+    var g = G.list[k];
+    // The visible words, in the same order (WCAG 2.5.3, label in name).
+    return 'Frame ' + nf.format(g + 1) + (G.info.frameCount > 1 ? ', at ' + secs(G.starts[k]) + ', for ' + secs(duration(g)) : '');
+  }
+  function makeCell(k) {
+    var g = G.list[k], c = el('div', 'g2p-cell');
+    c.setAttribute('role', 'option');
+    c.id = 'g2p-o' + G.id + '-' + g;
+    c.dataset.k = String(k);
+    c.style.left = (k * CELL + 2) + 'px';
+    var cv = document.createElement('canvas'), t = G.thumbs[g];
+    cv.setAttribute('aria-hidden', 'true');
+    cv.width = G.tw;
+    cv.height = G.th;
+    if (G.tw < 84 && G.th < 50) { cv.classList.add('is-pixelated'); cv.style.width = Math.min(84, G.tw * Math.max(1, Math.floor(Math.min(84 / G.tw, 50 / G.th)))) + 'px'; }
+    if (t) cv.getContext('2d').putImageData(new ImageData(t, G.tw, G.th), 0, 0);
+    c.appendChild(cv);
+    c.appendChild(el('b', '', nf.format(g + 1)));
+    if (G.info.frameCount > 1) {
+      // Spaces between the parts, so that the text reads as words (as it shows).
+      c.append(' ', el('span', '', 'at ' + secs(G.starts[k])), ' ', el('span', '', 'for ' + secs(duration(g))));
+    }
+    c.setAttribute('aria-label', cellLabel(k));
+    c.setAttribute('aria-setsize', String(G.list.length));
+    c.setAttribute('aria-posinset', String(k + 1));
+    return c;
+  }
+  function renderStrip() {
+    if (!G || !G.list) return;
+    var n = G.list.length, strip = dom.strip;
+    var width = n * CELL + 4;
+    if (dom.track.style.width !== width + 'px') dom.track.style.width = width + 'px';
+    var w = strip.clientWidth || 320, left = strip.scrollLeft;
+    var a = Math.max(0, Math.floor(left / CELL) - 4), b = Math.min(n - 1, Math.ceil((left + w) / CELL) + 4);
+    var k0 = curPos(), sel = chosen();
+    var want = new Set();
+    for (var k = a; k <= b; k++) want.add(k);
+    if (n) want.add(k0);
+    cells.forEach(function (c, key) {
+      if (!want.has(key) || c._for !== G.id + ':' + G.list[key]) { c.remove(); cells.delete(key); }
+    });
+    want.forEach(function (k) {
+      var c = cells.get(k);
+      if (!c) {
+        c = makeCell(k);
+        c._for = G.id + ':' + G.list[k];
+        cells.set(k, c);
+        dom.track.appendChild(c);
+      } else if (!c._thumbed && G.thumbs[G.list[k]]) {
+        var cv = c.querySelector('canvas');
+        cv.getContext('2d').putImageData(new ImageData(G.thumbs[G.list[k]], G.tw, G.th), 0, 0);
+      }
+      c._thumbed = !!G.thumbs[G.list[k]];
+      var on = !!sel && k >= sel.a && k <= sel.b;
+      c.classList.toggle('is-sel', on && !G.reading);
+      c.classList.toggle('is-cur', k === k0 && !G.reading);
+      c.setAttribute('aria-selected', on && !G.reading ? 'true' : 'false');
+    });
+    // Cells stay in the order of their frames, as screen readers list them.
+    var keys = Array.from(cells.keys()).sort(function (x, y) { return x - y; }), kids = dom.track.children;
+    if (keys.some(function (k, i) { return kids[i] !== cells.get(k); })) keys.forEach(function (k) { dom.track.appendChild(cells.get(k)); });
+    if (n && !G.reading) strip.setAttribute('aria-activedescendant', cells.get(k0).id);
+    else strip.removeAttribute('aria-activedescendant');
+  }
+  // Scrolls the strip so that the current frame can be seen, without moving the page.
+  function revealCurrent() {
+    var k = curPos(), s = dom.strip, x = k * CELL, w = s.clientWidth;
+    if (x < s.scrollLeft) s.scrollLeft = Math.max(0, x - 8);
+    else if (x + CELL > s.scrollLeft + w) s.scrollLeft = x + CELL - w + 8;
+  }
+  dom.strip.addEventListener('scroll', stripSoon, { passive: true });
+  window.addEventListener('resize', stripSoon);
+
+  // The big preview. Frames up to 16.7 million pixels are drawn at their size; larger ones are
+  // scaled down by sampling, since Safari refuses larger canvases.
+  function draw(fr) {
+    var W = fr.width, H = fr.height, data = fr.data;
+    if (W * H > PREVIEW_PIXELS) {
+      var s = Math.sqrt(PREVIEW_PIXELS / (W * H)), w = Math.max(1, Math.floor(W * s)), h = Math.max(1, Math.floor(H * s)), out = new Uint8ClampedArray(w * h * 4);
+      for (var y = 0; y < h; y++) {
+        var sy = Math.floor(y * H / h) * W;
+        for (var x = 0; x < w; x++) { var p = (sy + Math.floor(x * W / w)) * 4, o = (y * w + x) * 4; out[o] = data[p]; out[o + 1] = data[p + 1]; out[o + 2] = data[p + 2]; out[o + 3] = data[p + 3]; }
+      }
+      W = w; H = h; data = out;
+    }
+    if (dom.canvas.width !== W || dom.canvas.height !== H) {
+      dom.canvas.width = W;
+      dom.canvas.height = H;
+      // Small GIFs, such as pixel art, are shown larger, each pixel a sharp square.
+      var zoom = Math.max(1, Math.min(8, Math.floor(240 / Math.max(W, H))));
+      dom.canvas.style.width = zoom > 1 ? W * zoom + 'px' : '';
+      dom.canvas.classList.toggle('is-pixelated', zoom > 1);
+    }
+    ctx.putImageData(new ImageData(data, W, H), 0, 0);
+  }
+  // Thumbnails: each pixel the average of up to 4 x 4 samples of its area (colours weighted by
+  // alpha), at most 88 x 52 CSS pixels, and smaller when the GIF has very many frames.
+  function thumbSize(info) {
+    var dpr = Math.min(2, window.devicePixelRatio || 1), W = info.width, H = info.height;
+    var s = Math.min(1, 84 * dpr / W, 50 * dpr / H), tw = Math.max(1, Math.round(W * s)), th = Math.max(1, Math.round(H * s));
+    var bytes = info.frameCount * tw * th * 4;
+    if (bytes > THUMB_BYTES) {
+      var f = Math.sqrt(THUMB_BYTES / bytes);
+      tw = Math.max(1, Math.floor(tw * f));
+      th = Math.max(1, Math.floor(th * f));
+    }
+    return { tw: tw, th: th };
+  }
+  function thumbOf(px, W, H, tw, th) {
+    if (tw === W && th === H) return new Uint8ClampedArray(px);
+    var out = new Uint8ClampedArray(tw * th * 4), sx = W / tw, sy = H / th, nx = Math.min(4, Math.ceil(sx)), ny = Math.min(4, Math.ceil(sy));
+    for (var ty = 0; ty < th; ty++) {
+      for (var tx = 0; tx < tw; tx++) {
+        var r = 0, g = 0, b = 0, a = 0, n = 0;
+        for (var j = 0; j < ny; j++) {
+          var y = Math.min(H - 1, Math.floor((ty + (j + 0.5) / ny) * sy)) * W;
+          for (var i = 0; i < nx; i++) {
+            var p = (y + Math.min(W - 1, Math.floor((tx + (i + 0.5) / nx) * sx))) * 4, al = px[p + 3];
+            r += px[p] * al; g += px[p + 1] * al; b += px[p + 2] * al; a += al; n++;
+          }
+        }
+        if (a) { var o = (ty * tw + tx) * 4; out[o] = r / a; out[o + 1] = g / a; out[o + 2] = b / a; out[o + 3] = a / n; }
+      }
+    }
+    return out;
+  }
+
+  // Frames for the preview come from the GIF's reader, one request at a time: a newer request
+  // replaces one that has not started.
+  var readerQueue = Promise.resolve();
+  function withReader(fn) {
+    var p = readerQueue.then(fn, fn);
+    readerQueue = p.then(function () {}, function () {});
+    return p;
+  }
+  function frameAt(gif, g) {
+    return withReader(async function () {
+      if (gif !== G || !gif.rd || busy) return null;
+      var it = gif.rd.frames({ from: g, to: g + 1 });
+      try {
+        var s = await it.next();
+        return s.done ? null : s.value;
+      } catch (e) {
+        return null;
+      } finally {
+        if (it.return) { try { await it.return(); } catch (e) { /* closed */ } }
+      }
+    });
+  }
+  var pumping = null;
+  function pump() {
+    if (pumping) return pumping;
+    pumping = (async function () {
+      try {
+        while (view.want >= 0 && G && G.rd && !G.reading && !busy) {
+          var g = view.want, gif = G;
+          view.want = -1;
+          if (g === view.shown) continue;
+          var fr = await frameAt(gif, g);
+          if (fr && gif === G && view.want < 0) { draw(fr); view.shown = g; }
+          else if (fr && gif === G && view.want === g) { draw(fr); view.shown = g; view.want = -1; }
+        }
+      } finally {
+        pumping = null;
+      }
+    })();
+    return pumping;
+  }
+  // Shows the current frame: caption, strip and the frame itself.
+  function show() {
+    renderCaption();
+    renderStrip();
+    renderSummary();
+    // The choice names the frame it would save, whichever way the frame shown changed.
+    setText(dom.pickOne, 'The frame shown (' + nf.format(G.list[curPos()] + 1) + ')');
+    view.want = G.list[curPos()];
+    return pump();
+  }
+
+  // ---------- Moving through the frames ----------
+  function go(k, extend) {
+    if (!G || G.reading || busy || !G.list.length) return;
+    k = Math.max(0, Math.min(G.list.length - 1, k));
+    var g = G.list[k];
+    if (extend) {
+      var a = view.anchor;
+      setMode('range', true);
+      view.from = Math.min(a, g);
+      view.to = Math.max(a, g);
+      writeRange();
+      syncControls();
+    } else view.anchor = g;
+    view.cur = g;
+    clearStale();
+    show();
+    revealCurrent();
+  }
+  function pickAt(k, extend) {
+    if (!G || G.reading || busy) return;
+    stopPlay();
+    var g = G.list[k];
+    if (!extend && view.mode === 'range') {
+      // A press on the strip moves the nearer end of the range there.
+      if (g <= view.from) view.from = g;
+      else if (g >= view.to) view.to = g;
+      else if (g - view.from <= view.to - g) view.from = g;
+      else view.to = g;
+      writeRange();
+      view.anchor = g;
+      view.cur = g;
+      clearStale();
+      show();
+      return;
+    }
+    go(k, extend);
+  }
+  dom.track.addEventListener('click', function (e) {
+    var c = e.target.closest ? e.target.closest('.g2p-cell') : null;
+    if (!c || !G || G.reading || busy) return;
+    dom.strip.focus({ preventScroll: true });
+    pickAt(Number(c.dataset.k), e.shiftKey);
+  });
+  dom.strip.addEventListener('keydown', function (e) {
+    if (!G || G.reading || busy || e.altKey || e.ctrlKey || e.metaKey || !G.list.length) return;
+    var k = curPos(), n = G.list.length, to = -1;
+    if (e.key === 'ArrowRight' || e.key === 'ArrowDown') to = k + 1;
+    else if (e.key === 'ArrowLeft' || e.key === 'ArrowUp') to = k - 1;
+    else if (e.key === 'Home') to = 0;
+    else if (e.key === 'End') to = n - 1;
+    else if (e.key === 'PageDown') to = k + 10;
+    else if (e.key === 'PageUp') to = k - 10;
+    else if (e.key === ' ' || e.key === 'Spacebar') {
+      e.preventDefault();
+      if (!e.repeat) togglePlay();
+      return;
+    } else return;
+    e.preventDefault();
+    stopPlay();
+    go(to, e.shiftKey);
+  });
+  dom.prev.addEventListener('click', function () { if (!G || !G.list) return; stopPlay(); go(curPos() - 1); });
+  dom.next.addEventListener('click', function () { if (!G || !G.list) return; stopPlay(); go(curPos() + 1); });
+  dom.play.addEventListener('click', togglePlay);
+
+  // Playing: each frame for its own time. With a range, the range plays round; otherwise every
+  // frame, and with The frame shown, the frame where it stops is the one saved.
+  function togglePlay() { if (view.playing) stopPlay(true); else startPlay(); }
+  function startPlay() {
+    if (!G || G.reading || busy || G.list.length < 2) return;
+    view.playing = true;
+    setText(dom.play, 'Pause');
+    dom.play.setAttribute('aria-pressed', 'true');
+    tick(true);
+  }
+  function stopPlay(announce) {
+    if (!view.playing) return;
+    view.playing = false;
+    clearTimeout(view.timer);
+    setText(dom.play, 'Play');
+    dom.play.setAttribute('aria-pressed', 'false');
+    if (announce && G && G.list) say('Paused at frame ' + nf.format(G.list[curPos()] + 1) + '.');
+  }
+  function tick(first) {
+    if (!view.playing || !G) return;
+    var n = G.list.length, k = curPos(), lo = 0, hi = n - 1;
+    if (view.mode === 'range') { var c = chosen(); if (c) { lo = c.a; hi = c.b; } }
+    if (first) { if (k < lo || k > hi) k = lo; } else k = k + 1 > hi ? lo : k + 1;
+    view.cur = G.list[k];
+    if (view.mode !== 'range') view.anchor = view.cur;
+    var at = performance.now(), gif = G;
+    clearStale();
+    show().then(function () {
+      if (!view.playing || gif !== G) return;
+      view.timer = setTimeout(tick, Math.max(0, duration(G.list[k]) - (performance.now() - at)));
+    });
+    revealCurrent();
+  }
+
+  // ---------- Options ----------
+  function setMode(mode, quiet) {
+    if (view.mode === mode) return;
+    view.mode = mode;
+    setRadio('g2p-pick', mode);
+    if (mode === 'range' && !quiet) {
+      // A new range starts at the frame shown and runs to the last frame.
+      view.from = view.cur;
+      view.to = G.list[G.list.length - 1];
+      writeRange();
+    }
+  }
+  function syncControls() {
+    var as = radio('g2p-as');
+    view.mode = ['all', 'one', 'range'].indexOf(radio('g2p-pick')) >= 0 ? radio('g2p-pick') : 'all';
+    dom.range.hidden = view.mode !== 'range';
+    dom.colsField.hidden = as !== 'sheet';
+    dom.gapField.hidden = as !== 'sheet';
+    dom.playsField.hidden = as !== 'apng';
+    if (G && G.list) {
+      var one = G.info.frameCount === 1;
+      dom.frames.hidden = one;
+      dom.pickSet.hidden = one;
+      dom.asSet.hidden = one;
+      if (one && as !== 'png') { setRadio('g2p-as', 'png'); return syncControls(); }
+      setText(dom.pickAll, 'Every frame (' + nf.format(G.list.length) + ')');
+      setText(dom.pickOne, 'The frame shown (' + nf.format(G.list[curPos()] + 1) + ')');
+      setText(dom.playsHint, 'The GIF ' + playsText(G.info.plays) + '.');
+      if (view.mode === 'range' && !dom.from.value) { view.from = view.cur; view.to = G.list[G.list.length - 1]; writeRange(); }
+      else if (view.mode === 'range') readRange();
+      var zeros = G.zeros;
+      dom.layersRow.hidden = !zeros;
+      if (zeros) setText(dom.layersHint, (zeros === 1 ? '1 frame has' : nf.format(zeros) + ' frames have') + ' a delay of 0. Browsers show each for 0.1 s; the GIF standard says to go straight on, which makes such a frame a layer under the next one.');
+    }
+  }
+  function onOptionChange() {
+    syncControls();
+    clearStale();
+    if (G && G.list) show();
+    else renderSummary();
+  }
+  document.querySelectorAll('input[name="g2p-pick"]').forEach(function (r) {
+    r.addEventListener('change', onOptionChange);
+  });
+  document.querySelectorAll('input[name="g2p-as"]').forEach(function (r) { r.addEventListener('change', onOptionChange); });
+  [dom.colours, dom.plays].forEach(function (x) { x.addEventListener('change', onOptionChange); });
+  [dom.from, dom.to].forEach(function (x) { x.addEventListener('input', function () { if (G && G.list) readRange(); onOptionChange(); }); });
+  [dom.cols, dom.gap].forEach(function (x) { x.addEventListener('input', onOptionChange); });
+  dom.layers.addEventListener('change', function () {
+    if (!G || !G.list) return;
+    G.merge = dom.layers.checked;
+    rebuildList();
+    cells.forEach(function (c) { c.remove(); });
+    cells.clear();
+    onOptionChange();
+    revealCurrent();
+  });
+
+  // What Save will make, on the button and in the summary.
+  function renderSummary() {
+    if (!G || G.reading || !G.list) {
+      setText(dom.summary, '');
+      setText(dom.save, 'Save');
+      dom.save.disabled = true;
+      return;
+    }
+    var st = settings(), n = st.frames.length, W = G.info.width, H = G.info.height, text = '', label = 'Save';
+    var why = st.errors.length ? '' : blocker(st);
+    if (!n) text = '';
+    else if (st.as === 'png') {
+      if (n === 1) { label = 'Save PNG'; text = (G.info.frameCount === 1 ? '' : 'Frame ' + nf.format(st.frames[0] + 1) + ' as ') + frameName(st.frames[0]) + ', ' + W + ' × ' + H + ' px.'; }
+      else { label = 'Save ' + nf.format(n) + ' PNGs (ZIP)'; text = nf.format(n) + ' PNG files of ' + W + ' × ' + H + ' px (' + rangeName(st.frames) + ') in ' + G.base + '-frames.zip, with a JSON file of each frame’s time.'; }
+    } else if (st.as === 'sheet') {
+      label = 'Save sprite sheet';
+      if (st.sheetW) text = 'A sheet of ' + nf.format(st.sheetW) + ' × ' + nf.format(st.sheetH) + ' px: ' + plural(n, 'frame', 'frames') + ' of ' + W + ' × ' + H + ' in ' + plural(st.columns, 'column', 'columns') + ' and ' + plural(st.rows, 'row', 'rows') + ', with its JSON.';
+    } else {
+      label = 'Save animated PNG';
+      var t = 0;
+      st.frames.forEach(function (i) { t += duration(i); });
+      var plays = st.plays === 'gif' ? G.info.plays : Number(st.plays) || Infinity;
+      if (n > 1) text = G.base + '.png: ' + plural(n, 'frame', 'frames') + ' of ' + W + ' × ' + H + ' px, ' + secs(t) + ', ' + playsText(plays) + '.';
+    }
+    if (why) text = why;
+    setText(dom.summary, text);
+    setText(dom.save, label);
+    // With a mistake in a field, Save stays on and goes to that field.
+    dom.save.disabled = busy || (!n && !st.errors.length) || !!why;
+  }
+
+  // ---------- Results ----------
+  function clearStale() {
+    if (!result || busy) return;
+    if (G && result.gif === G.id && result.key === settings().key) return;
+    dropResult();
+  }
+  function dropResult() {
+    if (result && result.url) URL.revokeObjectURL(result.url);
+    result = null;
+    dom.result.hidden = true;
+    dom.resultPic.textContent = '';
+    dom.resultActions.textContent = '';
+    setText(dom.resultText, '');
+  }
+  function button(text, cls, onClick, label) {
+    var b = el('button', 'btn ' + (cls || ''), text);
+    b.type = 'button';
+    if (label) b.setAttribute('aria-label', label);
+    b.addEventListener('click', onClick);
+    return b;
+  }
+  function pngKind(bytes) {
+    var depth = bytes[24], type = bytes[25];
+    if (type === 3) return 'a palette PNG of ' + depth + (depth === 1 ? ' bit' : ' bits') + ' a pixel';
+    return type === 6 ? 'an RGBA PNG' : type === 2 ? 'an RGB PNG' : 'a PNG';
+  }
+  function canShare(file) {
+    try { return !!(navigator.share && navigator.canShare && navigator.canShare({ files: [file] })); } catch (e) { return false; }
+  }
+  function showResult(r) {
+    result = r;
+    dom.resultPic.textContent = '';
+    dom.resultActions.textContent = '';
+    setText(dom.resultText, r.text);
+    if (r.kind !== 'zip') {
+      r.url = URL.createObjectURL(r.blob);
+      var img = el('img');
+      img.src = r.url;
+      img.alt = r.alt;
+      img.width = r.width;
+      img.height = r.height;
+      if (Math.max(r.width, r.height) < 240) {
+        img.classList.add('is-pixelated');
+        img.style.width = r.width * Math.max(1, Math.min(8, Math.floor(240 / Math.max(r.width, r.height)))) + 'px';
+      }
+      dom.resultPic.appendChild(img);
+    }
+    var file = new File([r.blob], r.name, { type: r.kind === 'zip' ? 'application/zip' : 'image/png' });
+    dom.resultActions.append(button('Download again', 'secondary', function () { downloadResult(this); }, 'Download again: ' + r.name));
+    if (r.kind === 'sheet') {
+      dom.resultActions.append(
+        button('Download JSON', 'secondary', function () { if (!tooSoon(this, r)) { TT.download(r.jsonName, r.json, 'application/json'); say('Downloading ' + r.jsonName + '.'); } }),
+        button('Copy JSON', 'secondary', function () { TT.copy(r.json, this); })
+      );
+    }
+    if (r.kind === 'png' && CAN_COPY) dom.resultActions.append(button('Copy image', 'secondary', function () { copyImage(this); }));
+    if (canShare(file)) dom.resultActions.append(button('Share', 'secondary', function () { shareResult(this, file); }, 'Share ' + r.name));
+    dom.result.hidden = false;
+  }
+  function downloadResult(btn) {
+    if (!result || tooSoon(btn, result)) return;
+    TT.download(result.name, result.blob);
+    say('Downloading ' + result.name + ' again.');
+  }
+  function copyImage(btn) {
+    if (!result || result.kind !== 'png') return;
+    navigator.clipboard.write([new ClipboardItem({ 'image/png': result.blob })]).then(function () {
+      TT.flash(btn, 'Copied!');
+    }, function () {
+      say('The image could not be copied here. Use Download again instead.');
+    });
+  }
+  var sharing = false;
+  async function shareResult(btn, file) {
+    if (!result || sharing || tooSoon(btn, result)) return;
+    sharing = true;
+    try {
+      await navigator.share({ files: [file] });
+    } catch (err) {
+      if (!err || err.name !== 'AbortError') say('Sharing did not work here. Use Download again instead.');
+    }
+    sharing = false;
+  }
+
+  // ---------- Opening a GIF ----------
+  var KIND = new Map([['png', 'a PNG image'], ['jpeg', 'a JPEG photo'], ['webp', 'a WebP image'], ['bmp', 'a BMP image'], ['avif', 'an AVIF image'], ['heic', 'a HEIC photo'], ['pdf', 'a PDF'], ['zip', 'a ZIP archive'], ['svg', 'an SVG image'], ['text', 'a text file']]);
+  function refusal(f, err) {
+    var name = f.name || 'The file';
+    if (!err || err.name !== 'TTGifError') return name + ' could not be read.';
+    if (err.code === 'EMPTY') return name + ' is empty (0 bytes).';
+    if (err.code === 'NOT_GIF') {
+      if (err.type === 'mp4' || err.type === 'webm') return name + ' is a video, not a GIF. To make a GIF from it, use Video to GIF.';
+      if (err.type === 'png') return name + ' is already a PNG image, not a GIF.';
+      return name + ' is ' + (KIND.has(err.type) ? KIND.get(err.type) + ', not a GIF' : 'not a GIF') + '. Choose a .gif file.';
+    }
+    if (err.code === 'NO_FRAMES') return name + ' is a GIF with no picture that can be read: ' + err.message.charAt(0).toLowerCase() + err.message.slice(1);
+    if (err.code === 'TOO_BIG') return name + ' is ' + nf.format(err.width) + ' × ' + nf.format(err.height) + ' pixels, too large to open in a browser.';
+    return name + ' could not be read.';
+  }
+  function setFileError(text) {
+    setText(dom.fileError, text);
+    dom.open.setAttribute('aria-describedby', text ? 'g2p-file-error g2p-drop-hint' : 'g2p-drop-hint');
+  }
+  var libs = null;
+  function loadLibs() {
+    if (!libs) libs = Promise.all([needs(GIF_URL, 'TTGif'), needs(PNG_URL, 'TTPng')]).catch(function (e) { libs = null; throw e; });
+    return libs;
+  }
+  var opening = 0;
+  async function openFile(f) {
+    if (!f) return;
+    if (busy) { setFileError(BUSY_ADD); return; }
+    var mine = ++opening;
+    setFileError('');
+    try {
+      await loadLibs();
+    } catch (e) {
+      if (mine === opening) setFileError('The GIF reader could not be loaded. Check your connection and choose the GIF again.');
+      return;
+    }
+    var info;
+    try {
+      info = await TTGif.scan(f);
+    } catch (err) {
+      // The message's own live region reads it out: said once, not again in the status.
+      if (mine === opening) setFileError(refusal(f, err));
+      return;
+    }
+    if (mine !== opening) return;
+    // Save was pressed while this GIF was being read: it is not opened, and the message says why.
+    if (busy) { setFileError(BUSY_ADD); return; }
+    closeGif();
+    var size = thumbSize(info), zeros = 0, allZero = true;
+    info.frames.forEach(function (fr, i) { if (fr.delay === 0 && i < info.frameCount - 1) zeros++; if (fr.delay !== 0) allZero = false; });
+    var g = G = {
+      id: ++seq, file: f, name: f.name || 'animation.gif', base: baseName(f.name), info: info, rd: null, readable: 0, damagedAt: null,
+      stopped: false, reading: true, abort: new AbortController(), thumbs: new Array(info.frameCount), tw: size.tw, th: size.th,
+      colours: new Array(info.frameCount), alpha: new Array(info.frameCount), zeros: zeros,
+      // A GIF made only of frames with no delay that plays once is one picture built from layers.
+      merge: zeros > 0 && allZero && info.plays === 1, big: TOUCH && info.size > 200e6,
+    };
+    view = { cur: 0, anchor: 0, mode: radio('g2p-pick') === 'range' ? 'all' : (radio('g2p-pick') || 'all'), from: 0, to: 0, playing: false, timer: 0, want: -1, shown: -1, rangeError: '' };
+    setRadio('g2p-pick', view.mode);
+    dom.from.value = '';
+    dom.to.value = '';
+    dom.cols.value = '';
+    dom.layers.checked = g.merge;
+    setText(dom.error, '');
+    dom.work.hidden = false;
+    renderHead();
+    readFrames(g);
+  }
+  function closeGif() {
+    stopPlay();
+    dropResult();
+    var g = G;
+    G = null;
+    if (g) {
+      g.abort.abort();
+      var rd = g.rd;
+      if (rd) withReader(function () { rd.close(); });
+    }
+    cells.forEach(function (c) { c.remove(); });
+    cells.clear();
+    dom.track.style.width = '';
+    dom.strip.scrollLeft = 0;
+    dom.canvas.width = 1;
+    dom.canvas.height = 1;
+    dom.canvas.style.width = '';
+    setText(dom.caption, '');
+  }
+
+  async function readFrames(g) {
+    dom.reading.hidden = false;
+    dom.stop.hidden = g.info.frameCount < 2;
+    dom.stop.disabled = false;
+    setReadBusy(true);
+    lockScreen();
+    var W = g.info.width, H = g.info.height, last = 0, error = null;
+    readProgress(g);
+    try {
+      g.rd = await TTGif.open(g.file, { info: g.info, decoder: TOUCH && g.info.size > BIG_ON_PHONE ? 'omggif' : 'auto' });
+    } catch (e) {
+      error = e;
+    }
+    if (g.rd) {
+      await withReader(async function () {
+        if (g !== G) return;
+        var it = g.rd.frames({ signal: g.abort.signal }), pending = [];
+        try {
+          for (;;) {
+            var s = await it.next();
+            if (s.done || g !== G) break;
+            var f = s.value;
+            g.thumbs[f.index] = thumbOf(f.data, W, H, g.tw, g.th);
+            if (f.index === 0) { draw(f); view.shown = 0; }
+            (function (i) {
+              pending.push(TTPng.exact.colours(f.data).then(function (r) { g.colours[i] = r.colours; g.alpha[i] = r.alpha; }));
+            })(f.index);
+            while (pending.length > 3) await pending.shift();
+            g.readable = f.index + 1;
+            if (performance.now() - last > 120) { last = performance.now(); readProgress(g); }
+          }
+          await Promise.all(pending);
+        } catch (err) {
+          await Promise.all(pending.map(function (p) { return p.catch(function () {}); }));
+          if (err && err.code === 'DAMAGED') g.damagedAt = err.frame;
+          else if (!(err && err.name === 'AbortError')) error = err;
+          // Frames whose colours could not be counted cannot be saved.
+          while (g.readable && g.colours[g.readable - 1] === undefined) g.readable--;
+        } finally {
+          if (it.return) { try { await it.return(); } catch (e) { /* closed */ } }
+        }
+      });
+    }
+    if (g !== G) return;
+    g.reading = false;
+    unlockScreen();
+    setReadBusy(false);
+    dom.reading.hidden = true;
+    if (!g.readable) {
+      var why = error && error.name === 'TTGifError' && error.code === 'LOAD' ? 'The GIF decoder could not be loaded. Check your connection and choose the GIF again.'
+        : g.damagedAt === 0 ? g.name + ': its first frame is damaged, so there is nothing to save.'
+        : error ? g.name + ' could not be read: the device may have run out of memory.' : g.name + ': reading was stopped before the first frame.';
+      closeGif();
+      dom.work.hidden = true;
+      setFileError(why);
+      dom.open.focus();
+      return;
+    }
+    if (error) setText(dom.error, 'Reading stopped at frame ' + nf.format(g.readable + 1) + ': ' + (error.name === 'TTGifError' && error.code === 'LOAD' ? 'the GIF decoder could not be loaded.' : 'the device may have run out of memory.') + ' The frames before it can be saved.');
+    rebuildList();
+    view.cur = 0;
+    view.anchor = 0;
+    renderHead();
+    syncControls();
+    show();
+    var i = g.info, parts = [g.name + ': ' + i.width + ' × ' + i.height + ' pixels, ' + plural(i.frameCount, 'frame', 'frames')];
+    if (i.frameCount > 1) parts.push(spoken(i.duration), playsText(i.plays));
+    var msg = parts.join(', ') + '.';
+    var notes = notesText();
+    if (notes) msg += ' ' + notes;
+    if (g.merge) msg += ' Its frames have no delay, so they are merged into one picture.';
+    say(msg);
+  }
+  function readProgress(g) {
+    var n = g.info.frameCount;
+    dom.readBar.value = Math.round(g.readable / Math.max(1, n) * 1000);
+    setText(dom.readText, 'Reading frame ' + nf.format(Math.min(n, g.readable + 1)) + ' of ' + nf.format(n) + '…');
+    if (g.readable && g.list === undefined) {
+      // The strip fills in while the frames are read.
+      var list = [], starts = [], t = 0;
+      for (var i = 0; i < g.readable; i++) { list.push(i); starts.push(t); t += TTGif.playedDuration(g.info.frames[i].delay); }
+      g.list = list;
+      g.starts = starts;
+      renderStrip();
+      g.list = undefined;
+    }
+  }
+  dom.stop.addEventListener('click', function () {
+    if (!G || !G.reading) return;
+    G.stopped = G.readable < G.info.frameCount;
+    dom.stop.disabled = true;
+    G.abort.abort();
+  });
+  function setReadBusy(on) {
+    dom.opts.inert = on;
+    dom.frames.inert = on;
+    dom.strip.setAttribute('aria-disabled', on ? 'true' : 'false');
+    renderSummary();
+  }
+
+  dom.open.addEventListener('click', function () { if (!busy) dom.file.click(); });
+  dom.file.addEventListener('change', function () {
+    var f = dom.file.files && dom.file.files[0];
+    dom.file.value = '';
+    openFile(f);
+  });
+  var isFileDrag = function (e) { return e.dataTransfer && Array.prototype.indexOf.call(e.dataTransfer.types || [], 'Files') >= 0; };
+  document.addEventListener('dragover', function (e) {
+    if (!isFileDrag(e)) return;
+    e.preventDefault();
+    if (!busy) dom.drop.classList.add('is-over');
+  });
+  document.addEventListener('dragleave', function (e) { if (!e.relatedTarget) dom.drop.classList.remove('is-over'); });
+  // A GIF dropped or pasted while one is being saved is not opened: the message under Choose a GIF
+  // says so (seen and, being polite, heard), and goes when the save ends.
+  var BUSY_ADD = 'Wait until saving ends, then choose the GIF again.';
+  document.addEventListener('drop', function (e) {
+    dom.drop.classList.remove('is-over');
+    if (!isFileDrag(e)) return;
+    e.preventDefault();
+    if (busy) { setFileError(BUSY_ADD); return; }
+    var files = e.dataTransfer.files;
+    if (files && files.length > 1) say('Only the first file is opened: ' + (files[0].name || 'a file') + '.');
+    openFile(files && files[0]);
+  });
+  document.addEventListener('paste', function (e) {
+    var t = e.target;
+    if (t && (t.tagName === 'INPUT' || t.tagName === 'SELECT') && t.type !== 'file' && t.type !== 'radio' && t.type !== 'checkbox') return;
+    var items = Array.prototype.slice.call((e.clipboardData && e.clipboardData.items) || []);
+    var file = items.filter(function (x) { return x.kind === 'file' && x.type === 'image/gif'; }).map(function (x) { return x.getAsFile(); })[0];
+    if (!file) return;
+    e.preventDefault();
+    if (busy) setFileError(BUSY_ADD);
+    else openFile(file);
+  });
+
+  // ---------- Saving ----------
+  var wakeLock = null;
+  function lockScreen() {
+    if (wakeLock || !navigator.wakeLock || !navigator.wakeLock.request || document.visibilityState !== 'visible') return;
+    wakeLock = 'pending';
+    navigator.wakeLock.request('screen').then(function (l) {
+      if (!busy && !(G && G.reading)) { l.release().catch(function () {}); wakeLock = null; return; }
+      wakeLock = l;
+      l.addEventListener('release', function () { if (wakeLock === l) wakeLock = null; });
+    }, function () { wakeLock = null; });
+  }
+  function unlockScreen() {
+    if (busy || (G && G.reading)) return;
+    if (wakeLock && wakeLock !== 'pending') { var l = wakeLock; wakeLock = null; l.release().catch(function () {}); }
+  }
+  document.addEventListener('visibilitychange', function () {
+    if (document.visibilityState === 'visible' && (busy || (G && G.reading))) lockScreen();
+    if (document.visibilityState === 'hidden') stopPlay();
+  });
+  function setBusy(on) {
+    busy = on;
+    dom.opts.inert = on;
+    dom.frames.inert = on;
+    dom.strip.setAttribute('aria-disabled', on ? 'true' : 'false');
+    dom.open.disabled = on;
+    dom.cancel.hidden = !on;
+    dom.progress.hidden = !on;
+    dom.result.inert = on;
+    renderSummary();
+  }
+  function progress(text, fraction) {
+    setText(dom.progressText, text);
+    if (fraction == null) dom.bar.removeAttribute('value');
+    else dom.bar.value = Math.round(fraction * 1000);
+  }
+  dom.cancel.addEventListener('click', function () {
+    if (!job || job.cancelled) return;
+    job.cancelled = true;
+    job.abort.abort();
+    progress('Cancelling…', null);
+  });
+  dom.save.addEventListener('click', save);
+
+  async function save() {
+    if (busy || !G || G.reading || !G.list) return;
+    var st = settings();
+    if (st.errors.length) { st.errors[0].focus(); return; }
+    if (!st.frames.length || blocker(st)) return;
+    if (tooSoon(dom.save, st.key)) return;
+    stopPlay();
+    if (result && result.gif === G.id && result.key === st.key) {
+      TT.download(result.name, result.blob);
+      say('Downloading ' + result.name + ' again.');
+      return;
+    }
+    dropResult();
+    setText(dom.error, '');
+    var gif = G, j = { cancelled: false, abort: new AbortController() };
+    j.stop = new Promise(function (resolve, reject) { j.abort.signal.addEventListener('abort', function () { reject(CANCELLED); }); });
+    j.stop.catch(function () {});
+    job = j;
+    setBusy(true);
+    lockScreen();
+    dom.cancel.focus();
+    var made = null, problem = '';
+    try {
+      if (st.as === 'png' && st.frames.length > 1) {
+        progress('Loading the ZIP maker…', null);
+        try { await race(needs(ZIP_URL, 'TTZip'), j); } catch (e) { if (e === CANCELLED) throw e; throw userError('The ZIP maker could not be loaded. Check your connection and try again.'); }
+      }
+      made = await (st.as === 'png' ? savePngs : st.as === 'sheet' ? saveSheet : saveApng)(gif, st, j);
+      problem = made.problem || '';
+    } catch (err) {
+      made = null;
+      if (err !== CANCELLED && !j.cancelled) problem = messageFor(err);
+    } finally {
+      var hadFocus = !document.activeElement || document.activeElement === document.body || document.activeElement === dom.cancel;
+      if (job === j) job = null;
+      setBusy(false);
+      unlockScreen();
+      if (dom.fileError.textContent === BUSY_ADD) setFileError('');
+    }
+    // A save that made nothing can be tried again at once: the double-click guard is for saves.
+    if (!made) dom.save._g2pWhat = null;
+    if (gif !== G) return;
+    if (j.cancelled) {
+      say('Saving was cancelled. Nothing was saved.');
+      if (hadFocus) dom.save.focus();
+      return;
+    }
+    // A setting that changed while the file was made (nothing should let it) means the file is
+    // not what the page now shows: it is not saved.
+    if (made && settings().key !== st.key) { made = null; problem = 'The choices changed while the file was made, so nothing was saved. Press Save again.'; }
+    setText(dom.error, problem);
+    if (made) {
+      made.key = st.key;
+      made.gif = gif.id;
+      showResult(made);
+      TT.download(made.name, made.blob);
+      // A problem is read out by its alert, so the status says only what was saved.
+      say(made.spoken);
+    }
+    if (hadFocus) dom.save.focus();
+    show();
+  }
+  function messageFor(err) {
+    if (err && err.user) return err.message;
+    if (err && err.name === 'TTGifError') {
+      if (err.code === 'LOAD') return 'The GIF decoder could not be loaded. Check your connection and try again.';
+      if (err.code === 'DAMAGED') return 'Frame ' + nf.format(err.frame + 1) + ' could not be decoded this time, so nothing was saved.';
+    }
+    if (err && err.message === 'WORKER') return 'The PNG files could not be made: the device may have run out of memory. Try fewer frames.';
+    if (err && err.name === 'Error' && /ZIP|4 GB|65,535/.test(err.message)) return err.message;
+    return 'The file could not be made: ' + String((err && err.message) || err).slice(0, 160);
+  }
+  // Each chosen frame in turn, composited, from the GIF's reader (with the strip's preview waiting).
+  async function eachFrame(gif, st, j, fn) {
+    var set = new Set(st.frames), n = st.frames.length, done = 0;
+    await withReader(async function () {
+      var it = gif.rd.frames({ from: st.frames[0], to: st.frames[n - 1] + 1, signal: j.abort.signal });
+      try {
+        for (;;) {
+          var s = await race(it.next(), j);
+          if (s.done) break;
+          if (j.cancelled) throw CANCELLED;
+          if (!set.has(s.value.index)) continue;
+          var more = await race(fn(s.value, done), j);
+          done++;
+          progress((st.as === 'png' ? 'Making PNG ' : 'Adding frame ') + nf.format(done) + ' of ' + nf.format(n) + '…', done / n * 0.97);
+          if (more === false) break;
+        }
+      } catch (e) {
+        if (j.cancelled || (e && e.name === 'AbortError')) throw CANCELLED;
+        throw e;
+      } finally {
+        if (it.return) { try { await it.return(); } catch (e) { /* closed */ } }
+      }
+    });
+    if (j.cancelled) throw CANCELLED;
+    return done;
+  }
+  function startOf(i) { return G.starts[G.posOf.get(i)]; }
+  // An animated PNG or a sprite sheet that grows past what this device can safely hold.
+  function tooLarge(what, n) {
+    return userError('The ' + what + ' passed ' + MAX_TEXT + ' at its ' + ordinal(n) + ' frame, as much as ' + (TOUCH ? 'a phone' : 'this page') + ' can safely hold at once. Choose fewer frames.');
+  }
+  function ordinal(n) {
+    var t = n % 100, u = n % 10;
+    return nf.format(n) + (t >= 11 && t <= 13 ? 'th' : u === 1 ? 'st' : u === 2 ? 'nd' : u === 3 ? 'rd' : 'th');
+  }
+  async function savePngs(gif, st, j) {
+    var W = gif.info.width, H = gif.info.height, items = [], bytes = 0, kinds = new Map(), n = st.frames.length;
+    progress('Making PNG 1 of ' + nf.format(n) + '…', 0);
+    await eachFrame(gif, st, j, async function (f) {
+      var png = await TTPng.exact.png(f.data, W, H, st.colours);
+      var kind = pngKind(png);
+      kinds.set(kind, (kinds.get(kind) || 0) + 1);
+      items.push({ name: frameName(f.index), blob: new Blob([png], { type: 'image/png' }), index: f.index, kind: kind });
+      bytes += png.length;
+      return !(bytes > MAX_BYTES && items.length < n);
+    });
+    var problem = '';
+    if (items.length < n) {
+      var rest = st.frames.slice(items.length);
+      problem = 'Only ' + rangeName(items.map(function (x) { return x.index; })) + ' were saved: their PNG files take ' + fmtBytes(bytes) + ', as much as ' + (TOUCH ? 'a phone' : 'this page') + ' can safely hold at once. Save ' + rangeName(rest) + ' as a range of their own.';
+    }
+    if (items.length === 1) {
+      var it = items[0];
+      return {
+        kind: 'png', name: it.name, blob: it.blob, width: W, height: H, problem: problem,
+        alt: 'Frame ' + (it.index + 1) + ' of ' + gif.name,
+        text: it.name + ' · ' + W + ' × ' + H + ' px · ' + fmtBytes(it.blob.size) + ' · ' + it.kind,
+        spoken: 'Saved ' + it.name + ': ' + W + ' × ' + H + ' pixels, ' + fmtBytes(it.blob.size) + ', ' + it.kind + '.',
+      };
+    }
+    progress('Making the ZIP file…', 0.98);
+    // The names as the ZIP file will hold them (TTZip cleans and shortens names), so that the JSON
+    // lists the files that are really there.
+    var used = new Set(), jsonName = TTZip.uniqueName(gif.base + '-frames.json', new Set());
+    items.forEach(function (x) { x.name = TTZip.uniqueName(x.name, used); });
+    used.add(jsonName.toLowerCase());
+    var plays = gif.info.plays;
+    var json = JSON.stringify({
+      gif: gif.name, width: W, height: H, plays: plays === Infinity ? 'forever' : plays,
+      frames: items.map(function (x) { return { file: x.name, frame: x.index + 1, start: startOf(x.index), duration: duration(x.index) }; }),
+    }, null, 1) + '\n';
+    var zip = await race(TTZip.create(items.map(function (x) { return { name: x.name, data: x.blob }; }).concat([{ name: jsonName, data: json }]), { compress: 'auto' }), j);
+    var name = gif.base + '-frames.zip', parts = [];
+    kinds.forEach(function (count, kind) { parts.push(nf.format(count) + ' ' + kind.replace(/^an? /, '').replace(/PNG/, count === 1 ? 'PNG' : 'PNGs')); });
+    return {
+      kind: 'zip', name: name, blob: zip, problem: problem,
+      text: name + ' · ' + plural(items.length, 'PNG file', 'PNG files') + ' and ' + jsonName + ' · ' + fmtBytes(zip.size) + ' · ' + parts.join(', '),
+      spoken: 'Saved ' + name + ': ' + plural(items.length, 'PNG file', 'PNG files') + ' and their times, ' + fmtBytes(zip.size) + '.',
+    };
+  }
+  // The colours of these frames together (and clear, if asked), or null past 256.
+  function union(gif, frames, clear) {
+    var set = new Set();
+    if (clear) set.add(0);
+    for (var k = 0; k < frames.length; k++) {
+      var c = gif.colours[frames[k]];
+      if (!c) return null;
+      for (var i = 0; i < c.length; i++) { set.add(c[i]); }
+      if (set.size > 256) return null;
+    }
+    return Uint32Array.from(set);
+  }
+  async function saveSheet(gif, st, j) {
+    var W = gif.info.width, H = gif.info.height, n = st.frames.length, cols = st.columns, rows = st.rows, gap = st.gap;
+    var holes = gap > 0 || cols * rows > n;
+    var colours = st.colours === 'full' ? null : union(gif, st.frames, holes);
+    var alpha = holes || st.frames.some(function (i) { return gif.alpha[i]; });
+    var wr = TTPng.exact.sheet({ tileWidth: W, tileHeight: H, columns: cols, rows: rows, gap: gap, count: n, colours: colours, alpha: alpha });
+    var blob;
+    try {
+      progress('Adding frame 1 of ' + nf.format(n) + '…', 0);
+      await eachFrame(gif, st, j, async function (f, k) {
+        if ((await wr.add(f.data)) > MAX_BYTES) throw tooLarge('sprite sheet', k + 1);
+      });
+      progress('Finishing the sheet…', 0.98);
+      blob = await race(wr.finish(), j);
+    } catch (e) {
+      wr.cancel();
+      throw e;
+    }
+    var name = gif.base + '-sprite-sheet.png', jsonName = gif.base + '-sprite-sheet.json', frames = {}, keys = [];
+    st.frames.forEach(function (i, k) {
+      var x = (k % cols) * (W + gap), y = Math.floor(k / cols) * (H + gap), key = String(k);
+      keys.push(key);
+      frames[key] = { frame: { x: x, y: y, w: W, h: H }, rotated: false, trimmed: false, spriteSourceSize: { x: 0, y: 0, w: W, h: H }, sourceSize: { w: W, h: H }, duration: duration(i) };
+    });
+    var tag = gif.base.replace(/\s+/g, ' ');
+    // Keyed by the GIF's name, so with no prototype: a GIF called __proto__.gif keeps its list.
+    var anim = Object.create(null);
+    anim[tag] = keys;
+    var json = JSON.stringify({
+      frames: frames, animations: anim,
+      meta: { app: APP_URL, image: name, size: { w: st.sheetW, h: st.sheetH }, scale: '1', frameTags: [{ name: tag, from: 0, to: n - 1, direction: 'forward' }] },
+    }, null, 1) + '\n';
+    var bytes = new Uint8Array(await blob.slice(0, 26).arrayBuffer());
+    var kind = pngKind(bytes);
+    return {
+      kind: 'sheet', name: name, blob: blob, json: json, jsonName: jsonName, width: st.sheetW, height: st.sheetH,
+      alt: 'Sprite sheet of ' + plural(n, 'frame', 'frames') + ' from ' + gif.name,
+      text: name + ' · ' + nf.format(st.sheetW) + ' × ' + nf.format(st.sheetH) + ' px · ' + plural(n, 'frame', 'frames') + ' in ' + plural(cols, 'column', 'columns') + ' · ' + fmtBytes(blob.size) + ' · ' + kind + '. Its JSON gives each frame’s place and time.',
+      spoken: 'Saved ' + name + ': ' + nf.format(st.sheetW) + ' × ' + nf.format(st.sheetH) + ' pixels, ' + plural(n, 'frame', 'frames') + ', ' + fmtBytes(blob.size) + '. Download or copy its JSON below.',
+    };
+  }
+  async function saveApng(gif, st, j) {
+    var W = gif.info.width, H = gif.info.height, n = st.frames.length;
+    var colours = st.colours === 'full' ? null : union(gif, st.frames, false);
+    var alpha = st.frames.some(function (i) { return gif.alpha[i]; });
+    var plays = st.plays === 'gif' ? (gif.info.plays === Infinity ? 0 : gif.info.plays) : Number(st.plays);
+    var wr = TTPng.exact.apng({ width: W, height: H, plays: plays, colours: colours, alpha: alpha }), t = 0;
+    var blob;
+    try {
+      progress('Adding frame 1 of ' + nf.format(n) + '…', 0);
+      await eachFrame(gif, st, j, async function (f, k) {
+        t += duration(f.index);
+        if ((await wr.add(f.data, duration(f.index))) > MAX_BYTES) throw tooLarge('animated PNG', k + 1);
+      });
+      progress('Finishing the animated PNG…', 0.98);
+      blob = await race(wr.finish(), j);
+    } catch (e) {
+      wr.cancel();
+      throw e;
+    }
+    var name = gif.base + '.png', kind = pngKind(new Uint8Array(await blob.slice(0, 26).arrayBuffer())).replace('PNG', 'animated PNG');
+    return {
+      kind: 'apng', name: name, blob: blob, width: W, height: H,
+      alt: 'Animated PNG made from ' + gif.name,
+      text: name + ' · ' + kind + ' · ' + plural(n, 'frame', 'frames') + ' · ' + secs(t) + ' · ' + playsText(plays) + ' · ' + fmtBytes(blob.size),
+      spoken: 'Saved ' + name + ': an animated PNG of ' + plural(n, 'frame', 'frames') + ', ' + spoken(t) + ', ' + playsText(plays) + ', ' + fmtBytes(blob.size) + '.',
+    };
+  }
+
+  // Back or Forward can bring the page back with the controls as the visitor left them, after this
+  // script ran: read them again.
+  window.addEventListener('pageshow', function () {
+    if (G && G.list && G.merge !== dom.layers.checked) { G.merge = dom.layers.checked; rebuildList(); cells.forEach(function (c) { c.remove(); }); cells.clear(); }
+    onOptionChange();
+  });
+  syncControls();
+  renderSummary();
+  {% endraw %}
+})();
+</script>

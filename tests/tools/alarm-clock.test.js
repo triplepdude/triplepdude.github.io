@@ -768,7 +768,15 @@ module.exports = async ({ page, open, assert, fixtures, url, base }) => {
     assert.equal(await p.textContent('#ac-1-meta'), 'Ringing since 7:00 AM');
     assert.equal(await p.textContent('#ac-alert'), 'Alarm: 7:00 AM.');
     assert.equal(await p.evaluate(() => window.__osc.length), k1, 'the ring scheduled ahead goes on; no second one starts');
-    assert.ok((await p.evaluate(k => window.__osc.slice(k), k0)).every(r => r.stops.length <= 1), 'nothing scheduled is cut off');
+    // While this test's clock is paused the audio clock runs on its own, so the page may re-time the
+    // ring before it begins (as after a computer wakes): those nodes are stopped before their start,
+    // which nobody hears. A cut is a stop that ends a sound early after it began. A stop takes effect
+    // at its time, or at once if that time has passed.
+    const tNow = await p.evaluate(() => window.__master.context.currentTime);
+    const played = await p.evaluate(k => window.__osc.slice(k), k0);
+    const takesEffect = s => Math.max(s.when, s.now);
+    assert.deepEqual(played.filter(r => r.stops.slice(1).some(s => takesEffect(s) > r.when && takesEffect(s) < r.stops[0].when)).map(r => r.when), [], 'nothing that began is cut off');
+    assert.ok(played.some(r => r.when <= tNow && Math.min(...r.stops.map(takesEffect)) > tNow), 'the ring scheduled ahead is sounding');
     await p.keyboard.press('Escape');
     assert.equal(await p.textContent('#ac-1-meta'), 'Rang at 7:00 AM today. Off until you set it again.');
     await ctx.close();

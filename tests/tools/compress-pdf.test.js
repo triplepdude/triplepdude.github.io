@@ -115,6 +115,10 @@ module.exports = async ({ page, open, assert, fixtures, base, url }) => {
   }
 };
 
+// Added to pdf-lib as a test page loads it: each time pdf-lib reads a file, it logs how many objects
+// it reads between pauses: "pdf-lib parse: 400".
+const PARSE_SPY = '\n;(function () { var P = self.PDFLib.PDFParser, f = P.forBytesWithOptions; P.forBytesWithOptions = function (b, n) { console.log("pdf-lib parse: " + n); return f.apply(this, arguments); }; })();\n';
+
 async function run({ page, open, assert, fixtures, base, url, fx, exp, tmp }) {
   const browser = page.context().browser();
 
@@ -477,6 +481,25 @@ async function run({ page, open, assert, fixtures, base, url, fx, exp, tmp }) {
       const v = check(n + '.pdf', got.buf, 'recommended', '');
       assert.deepEqual(v.encrypt.copy, v.encrypt.orig, `${n}: the same restrictions`);
     }
+  }
+  // A trailer whose /Encrypt names an object the file does not have: there is no encryption
+  // dictionary, so there is no password either. PDF.js, qpdf, poppler and the other PDF tools of
+  // this site read such a file as one that is not encrypted; this page asked for "the password
+  // that opens it", which no password could satisfy.
+  await clear();
+  {
+    const plain = buildPdf([{ text: 'No key', image: { ...photo(800, 600, 5), drawW: 230, drawH: 172.5 } }]);
+    const dangling = Buffer.from(plain.toString('latin1').replace('/Root 1 0 R >>', '/Root 1 0 R /Encrypt 99 0 R >>'), 'latin1');
+    assert.ok(dangling.includes('/Encrypt 99 0 R'));
+    fs.writeFileSync(path.join(tmp, 'dangling.pdf'), dangling);
+    await page.setInputFiles('#cp-file', path.join(tmp, 'dangling.pdf'));
+    await idle();
+    const r = await rowOf('dangling.pdf');
+    assert.match(r.state, /smaller\.$/);
+    assert.equal(await page.isHidden('#cp-unlock'), true, 'no password is asked for');
+    const got = await download(dlButton('dangling.pdf'));
+    assert.ok(!got.buf.includes('/Encrypt'), 'the copy names no encryption dictionary');
+    await samePdf(path.join(tmp, 'dangling.pdf'), got.buf, '', 'dangling.pdf');
   }
 
   // ---------- A picture's own dictionary keys survive, also ones named like JavaScript's ----------
@@ -900,6 +923,72 @@ async function run({ page, open, assert, fixtures, base, url, fx, exp, tmp }) {
     assert.equal(await dp.getAttribute('#cp-ppi', 'aria-invalid'), ok ? null : 'true', `de-DE: "${v}"`);
   }
   await de.close();
+
+  // ---------- A new tab where PDF.js fails to load: its module arrives cut short, then its worker cannot start ----------
+  // PDF.js checks each copy and draws the preview. A copy made while it could not load is offered
+  // unchecked. A module that arrived but could not run stays failed in the page's module map, and
+  // PDF.js remembers a worker that could not start (as a worker or in the page): each next use must
+  // ask for both under new addresses. With such a worker, the copies were refused as ones that "did
+  // not open correctly", until a reload.
+  {
+    const fresh = await page.context().browser().newContext({ acceptDownloads: true });
+    const p3 = await fresh.newPage();
+    const p3errors = [], parses = [];
+    p3.on('pageerror', e => p3errors.push(e.message));
+    p3.on('console', m => {
+      if (m.text().startsWith('pdf-lib parse: ')) parses.push(m.text().slice(15));
+      else if (m.type() === 'error' && !/^Failed to load resource/.test(m.text())) p3errors.push(m.text());
+    });
+    const readerAsks = [], workerAsks = [];
+    let workerDown = false;
+    await p3.route(/\/pdfjs\/pdf\.min\.js(\?.*)?$/, async route => {
+      readerAsks.push(new URL(route.request().url()).search);
+      if (readerAsks.length > 1) return route.fallback();
+      const r = await route.fetch(), body = await r.body();
+      return route.fulfill({ response: r, body: body.subarray(0, body.length >> 1) });
+    });
+    await p3.route(/\/pdfjs\/pdf\.worker\.min\.js(\?.*)?$/, route => {
+      workerAsks.push(new URL(route.request().url()).search);
+      return workerDown ? route.abort('connectionreset') : route.fallback();
+    });
+    await p3.route('**/assets/vendor/pdf-lib/pdf-lib.min.js', async route => {
+      const r = await route.fetch();
+      await route.fulfill({ response: r, body: (await r.text()) + PARSE_SPY });
+    });
+    // ---------- pdf-lib reads a file once, and without pausing: it runs in a worker ----------
+    // An encrypted file was read three times: by this page to see that it is encrypted, then twice by
+    // the shared unlocker, 400 objects at a time. It is now read once to find its key, then once more
+    // to decrypt it, and a file that is not encrypted once.
+    const parsed = async n => {
+      for (let i = 0; i < 100 && parses.length < n; i++) await p3.waitForTimeout(20);
+      return parses.splice(0);
+    };
+    await p3.goto(url);
+    await p3.setInputFiles('#cp-file', fx('photo.pdf'));
+    await idle(p3);
+    assert.deepEqual(readerAsks, [''], 'PDF.js was asked for, to check the copy');
+    assert.equal((await rowOf('photo.pdf', p3)).dl, true, 'a copy PDF.js could not check is offered');
+    assert.deepEqual(await parsed(1), ['Infinity'], 'photo.pdf is read once');
+    workerDown = true;
+    await p3.setInputFiles('#cp-file', { name: 'again.pdf', mimeType: 'application/pdf', buffer: fs.readFileSync(fx('photo.pdf')) });
+    await idle(p3);
+    assert.deepEqual(readerAsks, ['', '?try=2']);
+    assert.equal((await rowOf('again.pdf', p3)).dl, true, 'a copy checked while the worker could not start is offered, not refused');
+    assert.deepEqual(await parsed(1), ['Infinity'], 'again.pdf is read once');
+    workerDown = false;
+    await pvButton('photo.pdf', p3).click();
+    await p3.waitForFunction(() => !document.getElementById('cp-preview').hidden && document.getElementById('cp-wait').hidden);
+    assert.equal(await p3.textContent('#cp-pv-info'), 'Page 1 of 1, compressed, at actual size (100%). Switch between Compressed and Original to compare.',
+      'PDF.js loads on the next try, for the preview');
+    assert.deepEqual(readerAsks, ['', '?try=2', '?try=3']);
+    assert.equal(workerAsks[workerAsks.length - 1], '?try=3');
+    await p3.setInputFiles('#cp-file', fx('enc-restricted.pdf'));
+    await idle(p3);
+    assert.equal((await rowOf('enc-restricted.pdf', p3)).dl, true, 'enc-restricted.pdf is compressed');
+    assert.deepEqual(await parsed(2), ['Infinity', 'Infinity'], 'an encrypted file is read twice, without pausing');
+    assert.deepEqual(p3errors, []);
+    await fresh.close();
+  }
 
   // ---------- Leave the main page with a result on screen ----------
   await clear();
