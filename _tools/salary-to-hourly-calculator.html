@@ -51,8 +51,8 @@ howto: |
   hourly worker is paid for those hours as usual. They raise the pay per
   hour actually worked: [60,000 a year with 25 paid days
   off](#yearly=60000&paid=25) is 28.85 per paid hour but 31.91 per hour
-  worked. US federal law does not require paid holidays or vacation
-  ([Department of Labor](https://www.dol.gov/general/topic/workhours/vacation_leave)).
+  worked. The US Fair Labor Standards Act does not require paid holidays or
+  vacation ([Department of Labor](https://www.dol.gov/general/topic/workhours/vacation_leave)).
 
   Unpaid time off lowers the year's pay of anyone paid by the hour or the
   day: [20 an hour with two unpaid weeks](#hourly=20&unpaid-weeks=2) comes
@@ -62,13 +62,17 @@ howto: |
 
   ## Overtime
 
-  Under the US Fair Labor Standards Act, most hourly workers must get at
-  least 1.5 times their regular rate for hours over 40 in a workweek
-  ([Department of Labor](https://www.dol.gov/agencies/whd/overtime)). At
-  [20 an hour for 50 hours a week](#hourly=20&hours=50) that is
-  40 × 20 + 10 × 30 = 1,100 a week, or 57,200 a year. Exempt employees are
-  not owed overtime: mainly executive, administrative and professional staff
-  who are paid a salary of at least $684 a week and meet the duties tests
+  Under the US Fair Labor Standards Act, most employees who are not exempt
+  must get at least 1.5 times their regular rate for hours over 40 in a
+  workweek ([Department of Labor](https://www.dol.gov/agencies/whd/overtime)).
+  At [20 an hour for 50 hours a week](#hourly=20&hours=50) that is
+  40 × 20 + 10 × 30 = 1,100 a week, or 57,200 a year. A salary or day rate
+  for a longer week pays only straight time, so half the rate is owed on
+  top: [405 a week for 45 hours](#weekly=405&hours=45) is 9 an hour, plus
+  5 × 4.50 = 22.50 a week ([Fact Sheet 23](https://www.dol.gov/agencies/whd/fact-sheets/23-flsa-overtime-pay)).
+  Exempt employees are not owed overtime: mainly executive, administrative
+  and professional staff who are paid a salary of at least $684 a week and
+  meet the duties tests
   ([Fact Sheet 17A](https://www.dol.gov/agencies/whd/fact-sheets/17a-overtime)).
   Untick Overtime for them. Some states add their own rules: California
   also requires overtime after 8 hours in a workday ([California Labor
@@ -261,7 +265,7 @@ table.data.st-table tbody th { font-weight: 700; }
     </fieldset>
   </div>
   <label class="check st-ot"><input type="checkbox" id="st-ot" autocomplete="off" checked aria-describedby="st-ot-hint"> Overtime: pay hours over 40 a week at 1.5 times the hourly rate</label>
-  <p class="hint st-ot-hint" id="st-ot-hint">The US federal rule for most hourly workers; exempt salaried employees are not owed it. <a href="#overtime">More about overtime</a>.</p>
+  <p class="hint st-ot-hint" id="st-ot-hint">The US federal rule for employees who are not exempt, paid by the hour or by salary. <a href="#overtime">More about overtime</a>.</p>
   <div class="field st-round">
     <label for="st-dp">Round amounts to</label>
     <select id="st-dp" autocomplete="off">
@@ -396,6 +400,8 @@ table.data.st-table tbody th { font-weight: 700; }
   // systems are read. 1,234 and 1.234 could be either: they follow this browser's language (or
   // `style`, for a value from the page address), and the page says how they were read.
   var MAX_INT = 15, MAX_DEC = 10, MAX_LEN = 60;
+  // Raised, lowered and circled digits (², ₂, ①, ⑴, ⒈, ❶, ㉑, 🄁) and tabs or line breaks.
+  var ODD_RE = /[²³¹⁰-₟①-⓿❶-➓㉑-㉟㊱-㊿\t\n\r\v\f]|\uD83C[\uDD00-\uDD0C]/;
   var SYM = '$£€¥₹₩₽₺₪₫₦₱₴₸₡₲₵₭₮₼₾฿¢₨₿';
   var CUR_RE = '([A-Za-z]{0,3}[' + SYM + ']|[A-Za-z\\u00C0-\\u024F]{1,3}\\.?)';
   var PRE_RE = new RegExp('^' + CUR_RE + '(\\s*)'), POST_RE = new RegExp('(\\s*)' + CUR_RE + '$');
@@ -478,8 +484,9 @@ table.data.st-table tbody th { font-weight: 700; }
     // Nothing this long is one amount; stopping here also keeps a huge paste from stalling the page.
     var long = tooLong(s);
     if (long) return long;
-    // A raised or lowered digit, as in 5 squared, is not part of a number, and a tab sits between two pasted cells.
-    if (/[²³¹⁰-₟\t\n\r\v\f]/.test(s)) return { err: 'nan' };
+    // A raised or lowered digit, as in 5 squared, is not part of a number, nor is a circled one
+    // (which NFKC would turn into a plain digit), and a tab sits between two pasted cells.
+    if (ODD_RE.test(s)) return { err: 'nan' };
     s = normalise(s);
     var toks = s.replace(/\//g, ' / ').replace(/\s+/g, ' ').trim().split(' '), per = null;
     for (var n = Math.min(3, toks.length - 1); n >= 1 && !per; n--) {
@@ -487,9 +494,10 @@ table.data.st-table tbody th { font-weight: 700; }
       if (per) s = toks.slice(0, toks.length - n).join(' ');
     }
     if (per && per !== key) return { err: 'per', per: per };
-    // 60k is 60,000; the k of kr and Kč is part of a currency.
+    // 60k is 60,000; the k of kr and Kč is part of a currency. A k ends the number: no digit
+    // follows it, so 6k5 and 1k,000 are refused rather than read as 65,000 and 1,000,000.
     var k = false;
-    s = s.replace(/(\d)\s?[kK](?![A-Za-zÀ-ɏ])/, function (m0, d) { k = true; return d; });
+    s = s.replace(/(\d)\s?[kK](?![A-Za-zÀ-ɏ])(?=\D*$)/, function (m0, d) { k = true; return d; });
     var sign = '', c = null, pctSign = false, m;
     if (/^[+-]/.test(s)) { sign = s.charAt(0); s = s.slice(1).trim(); }
     if ((m = PRE_RE.exec(s)) && m[0].length < s.length) {
@@ -523,7 +531,7 @@ table.data.st-table tbody th { font-weight: 700; }
     if (!s) return null;
     var long = tooLong(s);
     if (long) return long;
-    if (/[²³¹⁰-₟\t\n\r\v\f]/.test(s)) return { err: 'nan' };
+    if (ODD_RE.test(s)) return { err: 'nan' };
     s = normalise(s);
     if (unit === 'hours') {
       var hm = /^(\d{1,3}):([0-5]\d)$/.exec(s);
@@ -653,7 +661,8 @@ table.data.st-table tbody th { font-weight: 700; }
 
   // ===== The sums =====
   // Every period is a number of its units a year: the yearly pay is the pay typed times that
-  // number, and each other period's pay is the yearly pay divided by its own.
+  // number, and each other period's pay is the yearly pay divided by its own (the hourly rate of a
+  // salary or day rate by the paid hours: see solve).
   function model(A) {
     var hd = div(A.H, A.D), otH = A.ot && cmp(A.H, FORTY) > 0 ? sub(A.H, FORTY) : ZERO;
     var weekUnits = add(A.H, mul(otH, HALF)); // 40 hours, plus 1.5 for each hour over 40
@@ -667,11 +676,17 @@ table.data.st-table tbody th { font-weight: 700; }
     M.per = new Map([['hourly', M.payUnits], ['daily', M.paidDays], ['weekly', A.W], ['biweekly', div(A.W, int(2))], ['semimonthly', int(24)], ['monthly', int(12)], ['yearly', ONE]]);
     return M;
   }
+  // Overtime is in the pay of an hourly rate: 40 hours at the rate, then 1.5 times it. A salary
+  // or day rate instead pays straight time for every hour, and overtime is owed on top (US
+  // Department of Labor, Fact Sheet 23; 29 CFR 778.112 and 778.113), so its hourly rate is the
+  // pay divided by the paid hours.
   function solve(M, given, q) {
     var Y = mul(q, M.per.get(given)), V = new Map();
-    KEYS.forEach(function (k) { V.set(k, k === given ? q : div(Y, M.per.get(k))); });
+    KEYS.forEach(function (k) { V.set(k, k === given ? q : div(Y, k === 'hourly' ? M.paidHours : M.per.get(k))); });
     return { Y: Y, V: V };
   }
+  // The overtime a year owed on top of a salary or day rate: half the hourly rate for each hour over 40.
+  function overtimeOnTop(M, R) { return mul(mul(R.V.get('hourly'), HALF), mul(M.otH, M.paidWeeks)); }
 
   // The working: how the hours are counted, then each period from the yearly pay.
   function working(M, given, q, R) {
@@ -683,11 +698,13 @@ table.data.st-table tbody th { font-weight: 700; }
       s.push(eq(left, pw));
       weeks = plural(pw, 'paid week', 'paid weeks');
     } else weeks = plural(W, 'week', 'weeks');
-    if (sgn(M.otH)) s.push(eq('Hours of pay a year = (40 + ' + plural(qty(M.otH), 'overtime hour', 'overtime hours') + ' × 1.5) × ' + weeks, qty(M.payUnits)));
+    // Only an hourly rate's pay has overtime in it; a salary or day rate is divided by the paid hours.
+    var otPay = sgn(M.otH) && given === 'hourly';
+    if (otPay) s.push(eq('Hours of pay a year = (40 + ' + plural(qty(M.otH), 'overtime hour', 'overtime hours') + ' × 1.5) × ' + weeks, qty(M.payUnits)));
     else s.push(eq('Paid hours a year = ' + plural(H, 'hour', 'hours') + ' × ' + weeks, qty(M.paidHours)));
     var daysOf = plural(qty(M.paidDays), 'paid day', 'paid days') + ' (' + plural(qty(A.D), 'day', 'days') + ' × ' + plural(M.unpaid ? qty(M.paidWeeks) : W, 'week', 'weeks') + ')';
     var factor = new Map([
-      ['hourly', sgn(M.otH) ? plural(qty(M.payUnits), 'hour of pay', 'hours of pay') : plural(qty(M.payUnits), 'hour', 'hours')], ['daily', daysOf],
+      ['hourly', otPay ? plural(qty(M.payUnits), 'hour of pay', 'hours of pay') : plural(qty(M.paidHours), 'hour', 'hours')], ['daily', daysOf],
       ['weekly', plural(W, 'week', 'weeks')], ['biweekly', plural(qty(div(A.W, int(2))), 'payday', 'paydays')], ['semimonthly', '24 paydays'], ['monthly', '12 months']
     ]);
     var Yp = money(R.Y, given === 'yearly');
@@ -696,7 +713,15 @@ table.data.st-table tbody th { font-weight: 700; }
       if (k === given || k === 'yearly') return;
       s.push(eq(LABEL.get(k) + ' = ' + Yp.s + ' ÷ ' + factor.get(k), money(R.V.get(k))));
     });
-    if (sgn(M.otH)) s.push(eq('Overtime rate = ' + money(R.V.get('hourly'), given === 'hourly').s + ' × 1.5', money(mul(R.V.get('hourly'), OT_RATE))));
+    if (sgn(M.otH)) {
+      // A rounded rate times 1.5 is never exactly the overtime rate: 26.67 × 1.5 ≈ 40.
+      var rate = money(R.V.get('hourly'), given === 'hourly'), otRate = money(mul(R.V.get('hourly'), OT_RATE));
+      s.push('Overtime rate = ' + rate.s + ' × 1.5' + (rate.x && otRate.x ? ' = ' : ' ≈ ') + otRate.s);
+      if (!otPay) { // owed on top of a salary or day rate: half the rate for each overtime hour
+        var otHours = qty(mul(M.otH, M.paidWeeks)), half = money(mul(R.V.get('hourly'), HALF)), owed = money(overtimeOnTop(M, R));
+        s.push('Overtime on top = ' + plural(otHours, 'overtime hour', 'overtime hours') + ' × ' + half.s + (otHours.x && half.x && owed.x ? ' = ' : ' ≈ ') + owed.s);
+      }
+    }
     if (sgn(A.P)) {
       s.push(eq('Hours worked a year = ' + qty(M.paidHours).s + ' − ' + plural(qty(A.P), 'paid day off', 'paid days off') + ' × ' + plural(qty(M.hd), 'hour', 'hours'), qty(M.workedHours)));
       s.push(eq('Pay per hour worked = ' + Yp.s + ' ÷ ' + plural(qty(M.workedHours), 'hour', 'hours'), money(div(R.Y, M.workedHours))));
@@ -723,18 +748,26 @@ table.data.st-table tbody th { font-weight: 700; }
     basis += ': ' + aboutPlural(qty(M.paidHours), 'paid hour', 'paid hours') + ' a year.';
     var notes = [], hourly = R.V.get('hourly');
     if (sgn(M.otH)) {
-      var o = 'Overtime: hours over 40 are paid at 1.5 times the hourly rate, ' + about(money(mul(hourly, OT_RATE))) + ', so a full week pays ' + about(money(mul(hourly, M.weekUnits))) + '.';
+      var o;
+      if (given === 'hourly') o = 'Overtime: hours over 40 are paid at 1.5 times the hourly rate, ' + about(money(mul(hourly, OT_RATE))) + ', so a full week pays ' + about(money(mul(hourly, M.weekUnits))) + '.';
+      else { // a salary or day rate pays straight time for every hour; overtime is owed on top
+        var halfRate = mul(hourly, HALF);
+        o = 'Overtime: ' + (given === 'daily' ? 'a day rate' : 'a salary') + ' pays straight time for all ' + qty(A.H).s + ' hours. Unless the employee is exempt, US federal law requires half the hourly rate again, ' +
+          about(money(halfRate)) + ', for each hour over 40: ' + about(money(mul(halfRate, M.otH))) + ' a full week, so ' + about(money(add(R.Y, overtimeOnTop(M, R)))) + ' a year in all.';
+      }
       if (sgn(A.P) || M.unpaid) o += ' Each day off counts as an average day, overtime included, though a week with a day off may have fewer overtime hours.';
-      if (SALARY.has(given)) o += ' Exempt salaried employees are not owed overtime: untick Overtime and the pay works out at ' + about(money(div(R.Y, M.paidHours))) + ' an hour for all ' + qty(A.H).s + ' hours.';
+      if (SALARY.has(given)) o += ' Exempt salaried employees are not owed overtime.';
+      if (given !== 'hourly') o += ' If ' + G.s + ' already includes overtime, as an hourly worker’s pay would, the rate is ' + about(money(div(R.Y, M.payUnits))) + ' an hour.';
       notes.push(o);
     } else if (cmp(A.H, FORTY) > 0) {
-      notes.push('No overtime: all ' + qty(A.H).s + ' hours are paid at the same rate. Most hourly workers in the US must get 1.5 times their rate for hours over 40 a week; tick Overtime to include it.');
+      notes.push('No overtime: all ' + qty(A.H).s + ' hours are paid at the same rate. Under US federal law, most employees who are not exempt must get 1.5 times their rate for hours over 40 a week; tick Overtime to include it.');
     }
     if (sgn(A.P)) {
       notes.push('Paid holidays and vacation: the ' + plural(qty(A.P), 'day', 'days') + ' off (' + aboutPlural(qty(mul(A.P, M.hd)), 'hour', 'hours') + ') are paid as usual, so they do not change the pay. They raise the pay per hour actually worked to ' + about(money(div(R.Y, M.workedHours))) + '.');
     }
     if (M.unpaid) {
-      var fullUnits = mul(M.weekUnits, A.W), u = 'Unpaid time off leaves ' + aboutPlural(qty(M.paidHours), 'paid hour', 'paid hours') + ' of ' + about(qty(mul(A.H, A.W)));
+      // Without the time off: the hours of pay of an hourly rate, the paid hours of a salary or day rate.
+      var fullUnits = mul(given === 'hourly' ? M.weekUnits : A.H, A.W), u = 'Unpaid time off leaves ' + aboutPlural(qty(M.paidHours), 'paid hour', 'paid hours') + ' of ' + about(qty(mul(A.H, A.W)));
       if (given === 'hourly' || given === 'daily') u += ', so the year’s pay is ' + about(y) + ', not ' + about(money(mul(hourly, fullUnits))) + '.';
       else u += ', so earning ' + y.s + ' takes ' + about(money(hourly)) + ' an hour, not ' + about(money(div(R.Y, fullUnits))) + '.';
       // The overtime note already says what a full week pays.
@@ -836,9 +869,11 @@ table.data.st-table tbody th { font-weight: 700; }
     }
     setMsg($('#st-table-note'), '');
     var A = M.A, bits = [plural(qty(A.H), 'hour', 'hours') + ' a week', plural(qty(A.W), 'week', 'weeks') + ' a year'];
-    if (sgn(M.otH)) bits.push('overtime over 40 hours at 1.5 times');
+    // Overtime is in the pay of an hourly rate, and owed on top of a salary.
+    var otTop = sgn(M.otH) && which === 'yearly';
+    if (sgn(M.otH) && !otTop) bits.push('overtime over 40 hours at 1.5 times');
     if (M.unpaid) bits.push('less unpaid time off');
-    cap.textContent = (which === 'yearly' ? 'Common yearly salaries' : 'Common hourly rates') + ', at ' + bits.join(', ') + ', before tax';
+    cap.textContent = (which === 'yearly' ? 'Common yearly salaries' : 'Common hourly rates') + ', at ' + bits.join(', ') + ', before tax' + (otTop ? ' and overtime' : '');
     var tsv = [cols.map(function (k) { return LABEL.get(k) + (CUR ? ' (' + CUR.sym + ')' : ''); }).join('\t')];
     cols.forEach(function (k) {
       var th = document.createElement('th');
@@ -990,9 +1025,10 @@ table.data.st-table tbody th { font-weight: 700; }
 
   // An example link in the guide fills the calculator and moves to it. The same link clicked
   // twice does not change the address, so links are also followed from here.
-  function follow(scroll) {
+  // A click on an example always applies it: what was typed since may not be in the address yet.
+  function follow(scroll, clicked) {
     if (!readHash()) return; // a link to a heading of the guide
-    if (location.hash.slice(1) !== written && applyHash()) {
+    if ((clicked || location.hash.slice(1) !== written) && applyHash()) {
       written = location.hash.slice(1);
       render(true);
       say(true);
@@ -1005,7 +1041,7 @@ table.data.st-table tbody th { font-weight: 700; }
   window.addEventListener('hashchange', function () { follow(true); });
   document.addEventListener('click', function (e) {
     var a = e.target.closest && e.target.closest('a[href^="#"]');
-    if (a && a.getAttribute('href').indexOf('=') !== -1) setTimeout(function () { follow(true); }, 0);
+    if (a && a.getAttribute('href').indexOf('=') !== -1) setTimeout(function () { follow(true, true); }, 0);
   });
   // Back, Forward and a reload must show results for what the fields hold now; the browser may
   // put back typed text after this script has run. A box that holds something other than what

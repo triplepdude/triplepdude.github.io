@@ -33,7 +33,7 @@ howto: |
 
   ## Is midnight 0000 or 2400?
 
-  Both. NIST, the US national standards laboratory, uses 0000 for midnight
+  Both. NIST, the US national standards laboratory, suggests 0000 for midnight
   at the start of a day and 2400 for midnight at its end, so 2400 on 4 July
   is the same moment as 0000 on 5 July. Army memorandums count from 0001 to
   2400. Allied military messages go further (ACP 121, paragraph 327):
@@ -518,6 +518,11 @@ table.data.mt-tab thead th { white-space: nowrap; }
     ZONE_WORDS.set(name.toLowerCase(), L);
     if ('AHP'.indexOf(L) < 0) ZONE_WORDS.set(L.toLowerCase(), L);
   });
+  // Zone words that are also the names of places that keep another time.
+  var PLACE_NOTES = new Map([
+    ['india', 'India here is the military zone I, UTC+9, not India Standard Time, which is UTC+5:30.'],
+    ['lima', 'Lima here is the military zone L, UTC+11, not the time in Lima, Peru, which is UTC−5 (R).'],
+    ['quebec', 'Quebec here is the military zone Q, UTC−4. Most of the province of Quebec is on UTC−5 (R) in winter and UTC−4 (Q) in summer.']]);
   function zoneOff(L) { // minutes east of UTC; null for J, the observer's own time
     if (L === 'Z') return 0;
     var e = EAST.indexOf(L), w = WEST.indexOf(L);
@@ -590,13 +595,22 @@ table.data.mt-tab thead th { white-space: nowrap; }
     if (/[\u00B2\u00B3\u00B9\u2070-\u209F\t\n\r\v\f]/.test(raw)) return { err: notTime(raw) };
     var s = digitsToLatin(raw.normalize('NFKC')).replace(/\u066B/g, '.').toLowerCase().replace(/\s+/g, ' ').trim();
     var notes = [], zone = '', ampm = '', m1;
-    var w = /^(?:12(?:[:.]00)? ?)?(noon|midday|midnight)$/.exec(s);
-    if (w) return w[1] === 'midnight' ? { min: 0, word: 'midnight', notes: notes, zone: '' } : { min: 720, word: 'noon', notes: notes, zone: '' };
-    // A zone word after a space (1530 Zulu) or straight after the digits (1530Z).
-    if (((m1 = /^(.*\S) ([a-z]+|x-ray)$/.exec(s)) && ZONE_WORDS.has(m1[2])) || ((m1 = /^(.*\d)([a-z]+|x-ray)$/.exec(s)) && ZONE_WORDS.has(m1[2]))) {
+    // A zone word after a space (1530 Zulu) or straight after the digits (1530Z). The m of
+    // "3 p m" or "3:30 a. m" belongs to AM or PM: it is not Mike.
+    if (((m1 = /^(.*\S) ([a-z]+|x-ray)$/.exec(s)) && ZONE_WORDS.has(m1[2]) && !(m1[2] === 'm' && /\d ?[ap]\.?$/.test(m1[1]))) ||
+      ((m1 = /^(.*\d)([a-z]+|x-ray)$/.exec(s)) && ZONE_WORDS.has(m1[2]))) {
       zone = ZONE_WORDS.get(m1[2]);
+      if (PLACE_NOTES.has(m1[2])) notes.push(PLACE_NOTES.get(m1[2]));
       s = m1[1].trim();
       if (!allowZone) return { err: 'Leave out the time zone letter here: both times are read on one clock.' };
+    }
+    var w = /^(?:12(?:[:.]00)? ?)?(noon|midday|midnight)$/.exec(s);
+    if (w) return w[1] === 'midnight' ? { min: 0, word: 'midnight', notes: notes, zone: zone } : { min: 720, word: 'noon', notes: notes, zone: zone };
+    // A lone A, P or H after four digits is read as AM, PM or hours; written in capitals, as in a
+    // date-time group, it may be the zone Alfa, Papa or Hotel, so the result says how to type that.
+    var bare = !zone && /^(\d{4}) ?([APH])$/.exec(digitsToLatin(raw.normalize('NFKC')).replace(/\s+/g, ' ').trim()), tip = '';
+    if (bare) {
+      tip = 'For the ' + NAMES.get(bare[2]) + ' time zone, ' + offText(zoneOff(bare[2])) + ', type ' + bare[1] + ' ' + NAMES.get(bare[2]) + '.';
     }
     if ((m1 = /^(.*\d) ?(?:hours|hour|hrs|hr|h)\.?$/.exec(s))) s = m1[1];
     if ((m1 = /^(.*\d) ?([ap])\.? ?(?:m\.?)?$/.exec(s))) { ampm = m1[2]; s = m1[1]; }
@@ -608,7 +622,8 @@ table.data.mt-tab thead th { white-space: nowrap; }
     } else if (/^\d{5,}$/.test(s)) {
       return { err: quote(raw) + ' has ' + s.length + ' digits. A military time has four, such as 1530.' };
     } else if ((m1 = /^(\d{1,2}) ?[:.] ?(\d)$/.exec(s))) {
-      return { err: 'Write the minutes with two digits, such as ' + pad(+m1[1] % 100) + ':0' + m1[2] + ' or ' + pad(+m1[1] % 100) + ':' + m1[2] + '0.' };
+      var hh = ampm ? String(+m1[1]) : pad(+m1[1]), ap = ampm ? ' ' + ampm + 'm' : '';
+      return { err: 'Write the minutes with two digits, such as ' + hh + ':0' + m1[2] + ap + ' or ' + hh + ':' + m1[2] + '0' + ap + '.' };
     } else {
       return { err: notTime(raw) };
     }
@@ -622,14 +637,16 @@ table.data.mt-tab thead th { white-space: nowrap; }
       var AP = ampm === 'a' ? 'AM' : 'PM';
       if (h > 12) {
         return { err: quote(raw) + ' mixes the two clocks: ' + pad(h) + ':' + pad(m) + ' is already 24-hour time' +
-          (h < 24 ? ', for ' + std(h * 60 + m) + ' (' + mil(h * 60 + m) + '). Leave out the ' + AP + ', or type ' + std(h * 60 + m).toLowerCase() + '.' : '. Leave out the ' + AP + '.') };
+          (h < 24 ? ', for ' + std(h * 60 + m) + ' (' + mil(h * 60 + m) + '). Leave out the ' + AP + ', or type ' + std(h * 60 + m).toLowerCase() + '.' : '. Leave out the ' + AP + '.') + (tip ? ' ' + tip : '') };
       }
-      if (!h && ampm === 'p') return { err: quote(raw) + ' isn\u2019t a 12-hour time: the hour after midnight is 12 AM, so 00' + pad(m) + ' is 12:' + pad(m) + ' AM, and 12:' + pad(m) + ' PM is 12' + pad(m) + '.' };
+      if (!h && ampm === 'p') return { err: quote(raw) + ' isn\u2019t a 12-hour time: the hour after midnight is 12 AM, so 00' + pad(m) + ' is 12:' + pad(m) + ' AM, and 12:' + pad(m) + ' PM is 12' + pad(m) + '.' + (tip ? ' ' + tip : '') };
       if (!h) notes.push('Read as 12:' + pad(m) + ' AM: on the 12-hour clock the hour after midnight is 12.');
+      if (tip) notes.push('The ' + bare[2] + ' is read as ' + AP + '. ' + tip);
       min = (h % 12 + (ampm === 'p' ? 12 : 0)) * 60 + m;
     } else {
+      if (tip) notes.push('The H is read as hours. ' + tip);
       if (h === 24 && !m && !sec) min = DAY_MIN;
-      else if (h === 24) return { err: '2400 is the last time of a day, so ' + quote(raw) + ' does not exist. ' + plural(m, 'minute', 'minutes') + ' after midnight is 00' + pad(m) + '.' };
+      else if (h === 24) return { err: '2400 is the last time of a day, so ' + quote(raw) + ' does not exist.' + (m ? ' ' + plural(m, 'minute', 'minutes') + ' after midnight is 00' + pad(m) + '.' : '') };
       else if (h > 24) return { err: 'There is no hour ' + h + ': military time runs from 0000 to 2359, and 2400 is midnight at the end of the day.' };
       else min = h * 60 + m;
       // 9:30 with no AM or PM could mean the evening; a leading zero (0930) cannot.
@@ -697,7 +714,7 @@ table.data.mt-tab thead th { white-space: nowrap; }
     if (L === 'J') c.notes.push('J (Juliett) stands for your own local time.');
     // The answer is the other clock: a 12-hour time (or noon) gives military time, and the other way round.
     if (r.ampm || r.word) { c.from = stdFull; c.to = milText; } else { c.from = milText; c.to = stdFull; }
-    c.spoken = c.from + ' is ' + c.to + ', said ' + say + '.';
+    c.spoken = c.from + ' is ' + c.to + ', said ' + say + '.' + (c.notes.length ? ' ' + c.notes.join(' ') : '');
     return c;
   }
   function setInvalid(el, msgEl, text) {

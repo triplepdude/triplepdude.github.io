@@ -159,6 +159,15 @@ def pay(a, b, fa='%H%M', fb='%H%M'):
             'dec': str(dec.quantize(Decimal('0.01'), rounding=ROUND_HALF_UP)), 'exact': Fraction(mins, 60) * 100 == int(Fraction(mins, 60) * 100)}
 
 
+def stale(tz, iso, old, place):
+    t = datetime.fromisoformat(iso.replace('Z', '+00:00'))
+    new = int(t.astimezone(zoneinfo.ZoneInfo(tz)).utcoffset().total_seconds() // 60)
+    assert new != old, (tz, iso)
+    loc = t + timedelta(minutes=new)
+    return {'tz': tz, 'utc': iso, 'old': old, 'new': new, 'local': loc.strftime('%H%M'), 'offset': off_text(new),
+            'letter': [l for l, _, o in LETTERS if o == new][0], 'place': place}
+
+
 out = {
     'now': NOW.isoformat().replace('+00:00', 'Z'),
     'conversions': [
@@ -186,6 +195,16 @@ out = {
         conv('2330R', '23:30', '%H:%M', zone='R'),
         conv('0900 Alpha', '09:00', '%H:%M', zone='A'),
         conv('1530 Juliett', '15:30', '%H:%M', zone='J'),
+        # Minutes 01 to 09 after hours 10 to 23: "ten zero five", also "ten oh five".
+        conv('1005', '10:05', '%H:%M'),
+        conv('2108 hours', '21:08', '%H:%M'),
+        # AM and PM with a space before the M: the M is not the zone letter Mike.
+        conv('3:30 P M', '3:30 PM', '%I:%M %p'),
+        conv('12 a m', '12 AM', '%I %p'),
+        conv('3 p. m', '3 PM', '%I %p'),
+        # Noon and midnight with a zone.
+        conv('noon Z', '12:00 PM', '%I:%M %p', zone='Z'),
+        conv('midnight Zulu', '12:00 AM', '%I:%M %p', zone='Z'),
     ],
     'hours': [{'id': '%02d00' % h, 'std': twelve(h, 0), 'mil': '%02d00' % h, 'say': said(h, 0) + ' hours'} for h in range(24)],
     'quarters': [{'hour': datetime(2026, 1, 1, h).strftime('%I %p').lstrip('0'), 'cells': ['%02d%02d' % (h, m) for m in (0, 15, 30, 45)]} for h in range(24)],
@@ -212,5 +231,19 @@ out = {
         clock('Pacific/Auckland', '2026-12-02T19:35:07Z'),
         dict(clock('America/Havana', '2026-12-02T19:35:07Z', offset=-240), tz2026f=True),
     ],
+    # Browsers whose time zone rules are older than tz 2026f: the offset such a browser gives (from the
+    # STALE table of _tools/time-zone-converter.html) and the offset the page must show instead, which
+    # the system's tz 2026e data already has for these zones. Moldova's older data moves its clocks an
+    # hour early, at 00:00 UTC on the last Sundays of March and October.
+    'stale': [stale(*x) for x in [
+        ('America/Vancouver', '2026-12-02T19:35:07Z', -480, 'British Columbia'),
+        ('America/Edmonton', '2026-12-02T19:35:07Z', -420, 'Alberta'),
+        ('America/Inuvik', '2026-12-02T19:35:07Z', -420, 'the Northwest Territories'),
+        ('America/Winnipeg', '2026-12-02T19:35:07Z', -360, 'Manitoba'),
+        ('Africa/Casablanca', '2026-12-02T19:35:07Z', 60, 'Morocco'),
+        ('Africa/El_Aaiun', '2026-12-02T19:35:07Z', 60, 'Western Sahara'),
+        ('Europe/Chisinau', '2027-03-28T00:30:00Z', 180, 'Moldova'),
+        ('Europe/Chisinau', '2027-10-31T00:30:00Z', 120, 'Moldova'),
+    ]],
 }
 print(json.dumps(out, ensure_ascii=False, indent=1))

@@ -9,8 +9,9 @@ mpmath at 60 digits, independently of the page's code.
 Units are the exact international ones: 1 in = 0.0254 m, 1 ft = 12 in,
 1 yd = 3 ft, so 1 yd³ = 27 ft³; 1 L = 0.001 m³; 1 lb = 0.45359237 kg. Bag
 yields are the makers' stated figures: Quikrete Concrete Mix (No. 1101) 0.30,
-0.375, 0.45 and 0.60 ft³ for 40, 50, 60 and 80 lb; 0.01 m³ for the 20 kg and
-25 kg bags. Volumes are rounded once, halves away from zero: ft³ and yd³ to 2
+0.375, 0.45 and 0.60 ft³ for 40, 50, 60 and 80 lb; Blue Circle Multi-Purpose
+Concrete 0.01 m³ for 20 kg; Sakrete High-Strength Concrete Mix 0.012 m³ for
+its 25 kg bag sold in Canada. Volumes are rounded once, halves away from zero: ft³ and yd³ to 2
 decimal places, m³ to 3, trailing zeros dropped; weights to 1 place; money
 keeps 2. Numbers of 1,000 and more are grouped with commas.
 """
@@ -109,7 +110,7 @@ slab = PiSum(ft(12) * ft(10) * ft(0, 4))
 posts = (cyl(ft(0, 10), ft(0, 30)) - ft(0, F(7, 2)) ** 2 * ft(0, 30)) * 6
 total = slab + posts
 buy = total * F(11, 10)
-yields = {'lb40': F(3, 10) * FT3, 'lb50': F(3, 8) * FT3, 'lb60': F(9, 20) * FT3, 'lb80': F(3, 5) * FT3, 'kg20': F(1, 100), 'kg25': F(1, 100)}
+yields = {'lb40': F(3, 10) * FT3, 'lb50': F(3, 8) * FT3, 'lb60': F(9, 20) * FT3, 'lb80': F(3, 5) * FT3, 'kg20': F(1, 100), 'kg25': F(12, 1000)}
 weights = {'lb40': (40, 'lb'), 'lb50': (50, 'lb'), 'lb60': (60, 'lb'), 'lb80': (80, 'lb'), 'kg20': (20, 'kg'), 'kg25': (25, 'kg')}
 sizes = {}
 for k, y in yields.items():
@@ -138,7 +139,7 @@ kinds = {
     'column_4': cyl(ft(0, 10), ft(4)) * 4,
     'steps_landing': PiSum(ft(0, 7) * ft(0, 11) * ft(4) * F(3 * 4, 2) + ft(3) * ft(4) * (3 * ft(0, 7))),
     'steps': PiSum(ft(0, 7) * ft(0, 11) * ft(4) * F(3 * 4, 2)),
-    'curb': PiSum(ft(60) * (ft(0, 6) * ft(0, 18) + ft(0, 24) * ft(0, 6))),
+    'curb': PiSum(ft(60) * (ft(0, 6) * ft(0, 18) + ft(0, 24) * ft(0, 7))),
     'posts_round': (cyl(ft(0, 12), ft(0, 36)) - cyl(ft(0, 4), ft(0, 30))) * 4,
     'posts_none': cyl(ft(0, 12), ft(0, 48)) * 3,
     'slab_frac': PiSum(ft(12) * ft(10) * ft(0, F(9, 2))),
@@ -189,6 +190,16 @@ for name, mo in (('min1', F(1)), ('min3', F(3)), ('none', F(0))):
 rm0 = buy_yd3 * rp
 cost['nofee'] = {'rm': fmt(rm0, 2, trim=False), 'diff': fmt(PiSum(n80 * pb) - rm0, 2, trim=False)}
 cost['rm400'] = {'rm': fmt(buy_yd3 * 400 + fee, 2, trim=False), 'diff': fmt(buy_yd3 * 400 + fee - PiSum(n80 * pb), 2, trim=False)}
+# The same bags against ready-mix priced per cubic metre: $216 a m³, the $100 fee and a 1 m³ minimum.
+rp3, mo3 = F(216), F(1)
+buy_m3 = buy
+order3 = buy_m3 if buy_m3.mp() >= 1 else PiSum(mo3)
+rm3 = order3 * rp3 + fee
+b3 = pb / yields['lb80']                      # bags, per cubic metre
+v1 = (rp3 * mo3 + fee) / b3
+v3 = v1 if v1 <= mo3 else fee / (b3 - rp3)
+cost['m3'] = {'rm': fmt(rm3, 2, trim=False), 'diff': fmt(PiSum(n80 * pb) - rm3, 2, trim=False), 'order': fmt(order3, 3),
+              'even': fmt(v3, 3), 'even_bags': str(units(v3 / yields['lb80'], 0))}
 out['cost'] = cost
 
 # ---- Units: the example's lengths converted to metres and centimetres. ----

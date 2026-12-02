@@ -152,6 +152,28 @@ module.exports = async ({ page, open, assert, fixtures, url }) => {
   assert.equal(await text('#mt-work'), 'Midnight is 0000 at the start of a day and 2400 at its end: the same moment.');
   await type('#mt-in', '2400');
   assert.equal(await text('#mt-std'), '12:00 AM (midnight, at the end of the day)');
+  // A lone capital A, P or H after four digits, as in a date-time group, is read as AM, PM or
+  // hours, and the result says how to type the zone Alfa, Papa or Hotel instead.
+  await type('#mt-in', '0900A');
+  assert.equal(await text('#mt-mil'), '0900');
+  assert.equal(await text('#mt-notes'), 'The A is read as AM. For the Alfa time zone, UTC+1, type 0900 Alfa.');
+  await type('#mt-in', '0900 P');
+  assert.equal(await text('#mt-mil'), '2100');
+  assert.equal(await text('#mt-notes'), 'The P is read as PM. For the Papa time zone, UTC−3, type 0900 Papa.');
+  await type('#mt-in', '1530H');
+  assert.equal(await text('#mt-mil'), '1530');
+  assert.equal(await text('#mt-notes'), 'The H is read as hours. For the Hotel time zone, UTC+8, type 1530 Hotel.');
+  for (const v of ['1530 hours', '1530h', '1030a']) {
+    await type('#mt-in', v);
+    assert.equal(await text('#mt-notes'), '', v);
+  }
+  // Zone words that are also places: India is zone I (UTC+9) here, not India Standard Time.
+  await type('#mt-in', '1530 India');
+  assert.equal(await text('#mt-mil'), '1530I');
+  assert.equal(await text('#mt-other'), '0630Z');
+  assert.equal(await text('#mt-notes'), 'India here is the military zone I, UTC+9, not India Standard Time, which is UTC+5:30.');
+  await type('#mt-in', '1530 Lima');
+  assert.equal(await text('#mt-notes'), 'Lima here is the military zone L, UTC+11, not the time in Lima, Peru, which is UTC−5 (R).');
 
   // ---- Errors: shown after a pause or when the box is left, with aria-invalid and describedby. ----
   const ERRORS = [
@@ -159,6 +181,9 @@ module.exports = async ({ page, open, assert, fixtures, url }) => {
     ['25:00', /^There is no hour 25: military time runs from 0000 to 2359, and 2400 is midnight at the end of the day\.$/],
     ['13:00 pm', /^“13:00 pm” mixes the two clocks: 13:00 is already 24-hour time, for 1:00 PM \(1300\)\. Leave out the PM, or type 1:00 pm\.$/],
     ['2401', /^2400 is the last time of a day, so “2401” does not exist\. 1 minute after midnight is 0001\.$/],
+    ['24:00:01', /^2400 is the last time of a day, so “24:00:01” does not exist\.$/],
+    ['3:3 pm', /^Write the minutes with two digits, such as 3:03 pm or 3:30 pm\.$/],
+    ['1530A', /^“1530A” mixes the two clocks: 15:30 is already 24-hour time, for 3:30 PM \(1530\)\. Leave out the AM, or type 3:30 pm\. For the Alfa time zone, UTC\+1, type 1530 Alfa\.$/],
     ['0:30 pm', /isn’t a 12-hour time: the hour after midnight is 12 AM, so 0030 is 12:30 AM/],
     ['15:3', /^Write the minutes with two digits, such as 15:03 or 15:30\.$/],
     ['153045', /^“153045” has 6 digits\. A military time has four, such as 1530\.$/],
@@ -383,6 +408,11 @@ module.exports = async ({ page, open, assert, fixtures, url }) => {
   await page.keyboard.press('Enter');
   await page.clock.runFor(10);
   assert.equal(await page.evaluate(() => window.__writes.slice(-1)[0]), '“06069” has 5 digits. A military time has four, such as 1530.');
+  // How a time was read is part of what is read out.
+  await page.click('#mt-in', { clickCount: 3 });
+  await page.keyboard.type('1530 India');
+  await page.clock.runFor(1100);
+  assert.equal(await page.evaluate(() => window.__writes.slice(-1)[0]), '1530I is 3:30 PM India time, said fifteen thirty India. India here is the military zone I, UTC+9, not India Standard Time, which is UTC+5:30.');
   assert.equal(await text('#mt-pay-status'), '');
 
   // ---- The live clock keeps time from Date.now(), on the second, cheaply. ----
@@ -445,6 +475,22 @@ module.exports = async ({ page, open, assert, fixtures, url }) => {
       color: getComputedStyle(document.querySelector('#mt-hours td')).color, bg: getComputedStyle(document.body).backgroundColor };
   });
   assert.deepEqual(printed, { conv: false, clock: false, hours: true, quarters: true, zones: true, mins: true, payInputs: false, guide: false, faq: false, h1: false, header: false, buttons: false, color: 'rgb(0, 0, 0)', bg: 'rgb(255, 255, 255)' });
+  // Nothing reaches past the printable width of A4 or US Letter (less the 10 mm margins), where
+  // the browser would shrink the whole chart to fit.
+  const viewport = page.viewportSize();
+  for (const [format, mm] of [['A4', 190], ['Letter', 195.9]]) {
+    const width = Math.floor(mm / 25.4 * 96);
+    await page.setViewportSize({ width, height: 1000 });
+    const past = await page.evaluate(() => [...document.querySelectorAll('.mt *')]
+      .filter(e => e.getClientRects().length && e.getBoundingClientRect().right > innerWidth + 0.5).map(e => e.id || e.className || e.tagName).slice(0, 5));
+    assert.deepEqual(past, [], `printed ${format} reaches past the page`);
+    assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `printed ${format} is wider than the page`);
+    // ...and no chart spills out of its own column over the one beside it.
+    const spill = await page.evaluate(() => [...document.querySelectorAll('.mt-sec, .mt .table-wrap, .mt table, .mt-mins')]
+      .filter(e => e.getClientRects().length && e.scrollWidth > e.clientWidth + 1).map(e => e.id || e.className));
+    assert.deepEqual(spill, [], `printed ${format}: a chart spills out of its column`);
+  }
+  await page.setViewportSize(viewport);
   await page.emulateMedia({ media: null, colorScheme: null });
   for (const format of ['A4', 'Letter']) {
     const pdf = (await page.pdf({ format })).toString('latin1');
@@ -511,6 +557,31 @@ module.exports = async ({ page, open, assert, fixtures, url }) => {
       const raw = await p.evaluate(() => -new Date().getTimezoneOffset());
       assert.equal(line.includes('older than tz 2026f'), raw !== -240, `${tag}: the correction is noted exactly when the browser needed it`);
     }
+    assert.deepEqual(errors, [], tag);
+    await ctx.close();
+  }
+  // A browser with time zone rules older than tz 2026f, made by giving the offset older data gives:
+  // the page shows the tz 2026f time and says that it corrected it.
+  for (const k of X.stale) {
+    const ctx = await browser.newContext({ timezoneId: k.tz });
+    await ctx.addInitScript(([oldOff, newOff]) => {
+      const real = Date.prototype.getTimezoneOffset;
+      Date.prototype.getTimezoneOffset = function () { const v = real.call(this); return v === -newOff ? -oldOff : v; };
+    }, [k.old, k.new]);
+    const p = await ctx.newPage();
+    const errors = [];
+    p.on('pageerror', e => errors.push(e.message));
+    await p.clock.install({ time: Date.parse(k.utc) - 1000 });
+    await p.goto(url);
+    await p.clock.pauseAt(Date.parse(k.utc));
+    await p.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
+    const tag = `${k.tz} at ${k.utc} with older rules`;
+    assert.equal(await p.evaluate(() => -new Date().getTimezoneOffset()), k.old, `${tag}: the stand-in for older data`);
+    assert.equal(await p.locator('#mt-l-hm').textContent(), k.local, tag);
+    assert.equal(await p.locator('#mt-local-label').textContent(), `Your local time (${k.letter}, ${NAME[k.letter]})`, tag);
+    const line = await p.locator('#mt-zone-line').textContent();
+    assert.ok(line.startsWith(`Your time zone is ${k.offset} now`), `${tag}: ${line}`);
+    assert.ok(line.endsWith(`Your browser’s time zone rules for ${k.place} are older than tz 2026f, so the page corrects them.`), `${tag}: ${line}`);
     assert.deepEqual(errors, [], tag);
     await ctx.close();
   }

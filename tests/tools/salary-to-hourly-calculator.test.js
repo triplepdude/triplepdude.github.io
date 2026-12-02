@@ -69,8 +69,13 @@ module.exports = async ({ page, open, assert, fixtures, url }) => {
   // The guide links to examples on this page and to pages of this site; the FAQ answers are
   // whole on the built page (a " #" in a front matter value would have cut one short).
   const links = await page.$$eval('.prose a', as => as.map(a => a.getAttribute('href')));
-  assert.deepEqual(links.filter(h => !/^https:/.test(h)), ['#yearly=60000&paid=25', '#hourly=20&unpaid-weeks=2', '#hourly=20&hours=50', '/time-card-calculator/', '/hours-calculator/']);
-  assert.deepEqual(links.filter(h => /^https:/.test(h)).map(h => new URL(h).host), ['www.opm.gov', 'www.dol.gov', 'www.dol.gov', 'www.dol.gov', 'www.dir.ca.gov']);
+  assert.deepEqual(links.filter(h => !/^https:/.test(h)), ['#yearly=60000&paid=25', '#hourly=20&unpaid-weeks=2', '#hourly=20&hours=50', '#weekly=405&hours=45', '/time-card-calculator/', '/hours-calculator/']);
+  assert.deepEqual(links.filter(h => /^https:/.test(h)).map(h => new URL(h).host), ['www.opm.gov', 'www.dol.gov', 'www.dol.gov', 'www.dol.gov', 'www.dol.gov', 'www.dir.ca.gov']);
+  // The FLSA statements say whose rule they are: the Act requires no paid holidays (the DOL page
+  // names federal contracts that do), and a salary for a longer week does not cover overtime.
+  const guide = (await text('.prose')).replace(/\s+/g, ' ');
+  assert.match(guide, /The US Fair Labor Standards Act does not require paid holidays or vacation/);
+  assert.match(guide, /A salary or day rate for a longer week pays only straight time, so half the rate is owed on top: 405 a week for 45 hours is 9 an hour, plus 5 × 4\.50 = 22\.50 a week/);
   const faq = await page.$$eval('.faq details', ds => ds.map(d => [d.querySelector('summary').textContent, d.querySelector('.faq-answer').textContent.trim()]));
   assert.equal(faq.length, 5);
   assert.match(faq[0][1], /a salary of 60,000 is 2,307\.69 every two weeks but 2,500 twice a month\.$/);
@@ -168,6 +173,7 @@ module.exports = async ({ page, open, assert, fixtures, url }) => {
     ['unpaid-weeks', 'x', 'Unpaid weeks must be a number, such as 2.'],
     ['unpaid-days', '260', 'Unpaid days must be fewer than 260 working days: 5 days × 52 weeks.'],
     ['unpaid-days', '1e3', 'Unpaid days must be a number, such as 2.'],
+    ['hours', '④⓪', 'Hours a week must be a number, such as 40, 37.5 or 37:30.'],
   ];
   for (const [key, typed, message] of settingErrors) {
     await page.fill('#st-' + key, typed);
@@ -190,7 +196,9 @@ module.exports = async ({ page, open, assert, fixtures, url }) => {
   // Pay that is not an amount, or names another period, is refused next to the box; what was
   // typed stays. A raised digit is not a digit, a tab sits between two pasted cells, a group of
   // thousands never starts with 0, and "50m" is not read as 50.
-  for (const junk of ['abc', '1 2', '--5', '5-', '1.2.3', '1,2,3', '$', '.', '12abc', 'NaN', 'Infinity', '0x10', '(5)', '1e3', '5²', '1₂', '1\t250', '0 500', '0,500,000', '50m', '$50 USD', '1/2', '5 5', '<b>5</b>', '60kk', 'k60']) {
+  // A k ends a number (6k5 is not 65,000), and circled digits are not digits either.
+  for (const junk of ['abc', '1 2', '--5', '5-', '1.2.3', '1,2,3', '$', '.', '12abc', 'NaN', 'Infinity', '0x10', '(5)', '1e3', '5²', '1₂', '1\t250', '0 500', '0,500,000', '50m', '$50 USD', '1/2', '5 5', '<b>5</b>', '60kk', 'k60',
+    '6k5', '60k5', '1k,000', '60 k 000', '60k000', '①②', '⑴', '⒈5', '❺', '🄁5']) {
     await page.fill('#st-yearly', junk);
     await leave('#st-yearly');
     assert.equal(await text('#st-pay-msg'), 'Yearly pay must be an amount, such as 22.50, 60k or $60,000.', JSON.stringify(junk));
@@ -301,8 +309,9 @@ module.exports = async ({ page, open, assert, fixtures, url }) => {
     table: await p.$$eval('#st-tbody tr', trs => trs.map(tr => [...tr.children].map(c => c.textContent))), caption: await p.textContent('#st-caption'),
   });
   const sent = await snap(page);
-  // 2,400.50 x 26 = 62,413; 45 h with 5 overtime = 47.5 h of pay over 51 paid weeks = 2,422.5.
-  assert.equal(sent.answer, '€2,400.50 every two weeks is about €25.76 an hour and €62,413 a year.');
+  // 2,400.50 x 26 = 62,413; a salary pays straight time for every hour: 45 h x 51 paid weeks = 2,295,
+  // and 62,413 / 2,295 = 27.195... (overtime is owed on top).
+  assert.equal(sent.answer, '€2,400.50 every two weeks is about €27.20 an hour and €62,413 a year.');
   const other = await page.context().browser().newContext({ viewport: { width: 1280, height: 900 } });
   const p2 = await other.newPage();
   await p2.goto(link, { waitUntil: 'load' });
@@ -324,7 +333,7 @@ module.exports = async ({ page, open, assert, fixtures, url }) => {
   const de = await page.context().browser().newContext({ viewport: { width: 1280, height: 900 }, locale: 'de-DE' });
   const pDe = await de.newPage();
   await pDe.goto(link, { waitUntil: 'load' });
-  assert.equal(await pDe.textContent('#st-answer'), '€2.400,50 every two weeks is about €25,76 an hour and €62.413 a year.');
+  assert.equal(await pDe.textContent('#st-answer'), '€2.400,50 every two weeks is about €27,20 an hour and €62.413 a year.');
   assert.equal(await pDe.inputValue('#st-days'), '4,5');
   // In German, 22,50 is a decimal and 1.234 a thousand; 1,234 is a decimal.
   for (const [k, typed, note, yearly] of [['hourly', '22,50', '', '46.800,00'], ['monthly', '1.234', 'Read as 1234, with a thousands separator.', '14.808,00'],
@@ -397,6 +406,22 @@ module.exports = async ({ page, open, assert, fixtures, url }) => {
   await p2.waitForFunction(() => /hourly=30/.test(location.hash), null, { timeout: 3000 });
   await p2.click('.prose a[href="#hourly=20&unpaid-weeks=2"]');
   await p2.waitForFunction(() => document.querySelector('#st-hourly').value === '20', null, { timeout: 3000 });
+  // Also at once after typing, before the address has caught up with what was typed.
+  await p2.evaluate(() => {
+    const h = document.querySelector('#st-hourly');
+    h.value = '35';
+    h.dispatchEvent(new Event('input', { bubbles: true }));
+    document.querySelector('.prose a[href="#hourly=20&unpaid-weeks=2"]').click();
+  });
+  await p2.waitForFunction(() => document.querySelector('#st-hourly').value === '20', null, { timeout: 3000 });
+  assert.equal(await p2.inputValue('#st-yearly'), '40,000.00');
+  // The address is written now (as when leaving the page), not with the 35 typed before the click.
+  await p2.evaluate(() => window.dispatchEvent(new PageTransitionEvent('pagehide', { persisted: false })));
+  assert.equal(await p2.evaluate(() => location.hash), '#hourly=20&unpaid-weeks=2', 'the typed value does not come back');
+  // Fact Sheet 23's example: a salary of 405 for 45 hours is 9.00 an hour, with 22.50 a week on top.
+  await p2.click('.prose a[href="#weekly=405&hours=45"]');
+  await p2.waitForFunction(() => document.querySelector('#st-hourly').value === '9.00', null, { timeout: 3000 });
+  assert.match(await p2.textContent('#st-notes'), /^Overtime: a salary pays straight time for all 45 hours\. Unless the employee is exempt, US federal law requires half the hourly rate again, 4\.50, for each hour over 40: 22\.50 a full week, so 22,230 a year in all\./);
   await p2.click('.prose a[href="#yearly=60000&paid=25"]');
   await p2.waitForFunction(() => document.querySelector('#st-hourly').value === '28.85', null, { timeout: 3000 });
   assert.equal(await p2.textContent('#st-notes'), 'Paid holidays and vacation: the 25 days off (200 hours) are paid as usual, so they do not change the pay. They raise the pay per hour actually worked to about 31.91.');
@@ -476,7 +501,8 @@ module.exports = async ({ page, open, assert, fixtures, url }) => {
   await page.focus('#st-table-hourly');
   await page.keyboard.press('ArrowRight');
   assert.equal(await page.isChecked('#st-table-yearly'), true);
-  assert.equal(await text('#st-caption'), 'Common yearly salaries, at 50 hours a week, 52 weeks a year, overtime over 40 hours at 1.5 times, before tax');
+  // A salary's overtime is owed on top, so it is not in the table of salaries.
+  assert.equal(await text('#st-caption'), 'Common yearly salaries, at 50 hours a week, 52 weeks a year, before tax and overtime');
   // One line is announced after typing pauses, not one for every key, and only when it changes.
   await page.waitForTimeout(1200);
   await page.evaluate(() => {

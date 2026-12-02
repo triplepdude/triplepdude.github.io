@@ -12,6 +12,10 @@ sentences without decimals when they are whole.
     Yearly              = hourly x hours of pay = daily x paid days = weekly x weeks a year
                         = biweekly x weeks a year / 2 = semimonthly x 24 = monthly x 12
 
+An hourly rate's pay includes overtime. A salary or day rate pays straight time for every hour
+and overtime is owed on top (US Department of Labor, Fact Sheet 23: 405 for a 45-hour week is
+9.00 an hour, plus 5 x 4.50 = 22.50), so its hourly rate is yearly / (hours a week x paid weeks).
+
 Run it to rewrite expected.json:  python3 expected.py
 Some figures are also checked against published ones: OPM's 89,033 / 2,087 = 42.66, and
 the FLSA example of the time card calculator, 40 x 20 + 10 x 30 = 1,100 a week.
@@ -124,7 +128,7 @@ def work(case):
     per = {'hourly': pay_units, 'daily': paid_days, 'weekly': W, 'biweekly': W / 2,
            'semimonthly': F(24), 'monthly': F(12), 'yearly': F(1)}
     Y = q * per[g]
-    V = {k: (q if k == g else Y / per[k]) for k in KEYS}
+    V = {k: (q if k == g else Y / (paid_hours if k == 'hourly' else per[k])) for k in KEYS}
     hourly = V['hourly']
 
     # The boxes and the answer
@@ -152,24 +156,32 @@ def work(case):
     basis += ': ' + about_plural(qty(paid_hours), 'paid hour', 'paid hours') + ' a year.'
 
     notes = []
+    on_top = hourly / 2 * otH * paid_weeks  # overtime owed on top of a salary or day rate
     if otH:
-        n = ('Overtime: hours over 40 are paid at 1.5 times the hourly rate, ' + about(fm.money(hourly * F(3, 2)))
-             + ', so a full week pays ' + about(fm.money(hourly * week_units)) + '.')
+        if g == 'hourly':
+            n = ('Overtime: hours over 40 are paid at 1.5 times the hourly rate, ' + about(fm.money(hourly * F(3, 2)))
+                 + ', so a full week pays ' + about(fm.money(hourly * week_units)) + '.')
+        else:
+            n = ('Overtime: ' + ('a day rate' if g == 'daily' else 'a salary') + ' pays straight time for all ' + qty(H)[0]
+                 + ' hours. Unless the employee is exempt, US federal law requires half the hourly rate again, '
+                 + about(fm.money(hourly / 2)) + ', for each hour over 40: ' + about(fm.money(hourly / 2 * otH))
+                 + ' a full week, so ' + about(fm.money(Y + on_top)) + ' a year in all.')
         if P or unpaid:
             n += ' Each day off counts as an average day, overtime included, though a week with a day off may have fewer overtime hours.'
         if g in SALARY:
-            n += (' Exempt salaried employees are not owed overtime: untick Overtime and the pay works out at '
-                  + about(fm.money(Y / paid_hours)) + ' an hour for all ' + qty(H)[0] + ' hours.')
+            n += ' Exempt salaried employees are not owed overtime.'
+        if g != 'hourly':
+            n += ' If ' + G[0] + ' already includes overtime, as an hourly worker’s pay would, the rate is ' + about(fm.money(Y / pay_units)) + ' an hour.'
         notes.append(n)
     elif H > 40:
-        notes.append('No overtime: all ' + qty(H)[0] + ' hours are paid at the same rate. Most hourly workers in the US '
-                     'must get 1.5 times their rate for hours over 40 a week; tick Overtime to include it.')
+        notes.append('No overtime: all ' + qty(H)[0] + ' hours are paid at the same rate. Under US federal law, most employees '
+                     'who are not exempt must get 1.5 times their rate for hours over 40 a week; tick Overtime to include it.')
     if P:
         notes.append('Paid holidays and vacation: the ' + plural(qty(P), 'day', 'days') + ' off ('
                      + about_plural(qty(P * hd), 'hour', 'hours') + ') are paid as usual, so they do not change the pay. '
                      'They raise the pay per hour actually worked to ' + about(fm.money(Y / worked_hours)) + '.')
     if unpaid:
-        full_units = week_units * W
+        full_units = (week_units if g == 'hourly' else H) * W
         n = 'Unpaid time off leaves ' + about_plural(qty(paid_hours), 'paid hour', 'paid hours') + ' of ' + about(qty(H * W))
         if g in ('hourly', 'daily'):
             n += ', so the year’s pay is ' + about(y) + ', not ' + about(fm.money(hourly * full_units)) + '.'
@@ -196,13 +208,14 @@ def work(case):
         weeks = plural(qty(paid_weeks), 'paid week', 'paid weeks')
     else:
         weeks = plural(qty(W), 'week', 'weeks')
-    if otH:
+    ot_pay = otH and g == 'hourly'  # only an hourly rate's pay has the overtime in it
+    if ot_pay:
         steps.append(eq('Hours of pay a year = (40 + ' + plural(qty(otH), 'overtime hour', 'overtime hours') + ' × 1.5) × ' + weeks, qty(pay_units)))
     else:
         steps.append(eq('Paid hours a year = ' + plural(qty(H), 'hour', 'hours') + ' × ' + weeks, qty(paid_hours)))
     days_of = (plural(qty(paid_days), 'paid day', 'paid days') + ' (' + plural(qty(D), 'day', 'days') + ' × '
                + plural(qty(paid_weeks) if unpaid else qty(W), 'week', 'weeks') + ')')
-    factor = {'hourly': plural(qty(pay_units), 'hour of pay', 'hours of pay') if otH else plural(qty(pay_units), 'hour', 'hours'),
+    factor = {'hourly': plural(qty(pay_units), 'hour of pay', 'hours of pay') if ot_pay else plural(qty(paid_hours), 'hour', 'hours'),
               'daily': days_of, 'weekly': plural(qty(W), 'week', 'weeks'), 'biweekly': plural(qty(W / 2), 'payday', 'paydays'),
               'semimonthly': '24 paydays', 'monthly': '12 months'}
     if g != 'yearly':
@@ -212,7 +225,12 @@ def work(case):
             continue
         steps.append(eq(LABEL[k] + ' = ' + y[0] + ' ÷ ' + factor[k], fm.money(V[k])))
     if otH:
-        steps.append(eq('Overtime rate = ' + r[0] + ' × 1.5', fm.money(hourly * F(3, 2))))
+        ot_rate = fm.money(hourly * F(3, 2))
+        steps.append('Overtime rate = ' + r[0] + ' × 1.5' + (' = ' if r[1] and ot_rate[1] else ' ≈ ') + ot_rate[0])
+        if not ot_pay:
+            hours, half, owed = qty(otH * paid_weeks), fm.money(hourly / 2), fm.money(on_top)
+            steps.append('Overtime on top = ' + plural(hours, 'overtime hour', 'overtime hours') + ' × ' + half[0]
+                         + (' = ' if hours[1] and half[1] and owed[1] else ' ≈ ') + owed[0])
     if P:
         steps.append(eq('Hours worked a year = ' + qty(paid_hours)[0] + ' − ' + plural(qty(P), 'paid day off', 'paid days off') + ' × '
                         + plural(qty(hd), 'hour', 'hours'), qty(worked_hours)))
@@ -245,9 +263,12 @@ def table(t):
         per = {'hourly': units, 'daily': D * (W - UW - UD / D), 'weekly': W, 'biweekly': W / 2,
                'semimonthly': F(24), 'monthly': F(12), 'yearly': F(1)}
         Y = F(n) * per[t['which']]
-        row = [fm.box(Y / per[k]) for k in cols]
+        # A salary's hourly rate is the salary over the paid hours; overtime is owed on top.
+        paid_hours = H * (W - UW - UD / D)
+        div = {k: (paid_hours if k == 'hourly' and t['which'] != 'hourly' else per[k]) for k in KEYS}
+        row = [fm.box(Y / div[k]) for k in cols]
         rows.append(row)
-        tsv.append('\t'.join(fixed(Y / per[k], fm.dp)[0].replace(',', '') for k in cols))
+        tsv.append('\t'.join(fixed(Y / div[k], fm.dp)[0].replace(',', '') for k in cols))
     return {'rows': rows, 'tsv': '\n'.join(tsv)}
 
 
@@ -282,11 +303,20 @@ CASES = [
     # 18.375 could group thousands in a browser that writes decimal commas; in English it is a decimal.
     {'name': 'a rate with three decimals', 'given': 'hourly', 'typed': '18.375', 'value': '18.375', 'settings': {},
      'note': 'Read as a decimal, between 18 and 19.'},
+    # Fact Sheet 23's own example: a fixed salary of 405 for a 45-hour week.
+    {'name': 'overtime on top of a salary, Fact Sheet 23', 'given': 'weekly', 'typed': '405', 'value': '405', 'settings': {'hours': '45'}},
+    # 29 CFR 778.112: a day rate pays straight time for every hour too.
+    {'name': 'overtime on top of a day rate', 'given': 'daily', 'typed': '200', 'value': '200', 'settings': {'hours': '45'}},
+    # 60,000 / 2,250 = 26.666...: a rounded rate times 1.5 is only about the overtime rate of 40.
+    {'name': 'overtime on a salary with paid and unpaid time off', 'given': 'yearly', 'typed': '60000', 'value': '60000',
+     'settings': {'hours': '45', 'paid': '10', 'unpaid-weeks': '2'}},
 ]
 
 TABLES = [
     {'name': 'hourly rates, the defaults', 'which': 'hourly', 'settings': {}},
     {'name': 'yearly salaries at 37.5 hours', 'which': 'yearly', 'settings': {'hours': '37.5'}},
+    # A salary's hourly rate is the salary over all 45 hours: overtime is owed on top, not taken out of it.
+    {'name': 'yearly salaries at 45 hours with overtime', 'which': 'yearly', 'settings': {'hours': '45'}},
     {'name': 'hourly rates with overtime in whole dollars', 'which': 'hourly', 'settings': {'hours': '45', 'dp': 0}, 'cur': ['$', True, False]},
 ]
 
@@ -303,6 +333,10 @@ def main():
     assert opm['boxes']['hourly'] == '42.66', opm['boxes']['hourly']  # OPM: $89,033 / 2,087 = $42.66
     ot = next(c for c in out['cases'] if c['name'] == 'overtime, 20 an hour for 50 hours')
     assert ot['boxes']['weekly'] == '1,100.00'  # 40 x 20 + 10 x 30
+    # Fact Sheet 23: 405 / 45 = 9.00 an hour, and 5 overtime hours x 4.50 = 22.50 a week on top.
+    fs23 = next(c for c in out['cases'] if c['name'] == 'overtime on top of a salary, Fact Sheet 23')
+    assert fs23['boxes']['hourly'] == '9.00', fs23['boxes']['hourly']
+    assert 'half the hourly rate again, 4.50, for each hour over 40: 22.50 a full week' in fs23['notes'][0], fs23['notes'][0]
     here = os.path.dirname(os.path.abspath(__file__))
     with open(os.path.join(here, 'expected.json'), 'w', encoding='utf-8') as f:
         json.dump(out, f, ensure_ascii=False, indent=1)

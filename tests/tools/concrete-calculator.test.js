@@ -66,7 +66,7 @@ module.exports = async ({ page, open, assert, fixtures, url, base }) => {
   const S = E.sizes;
   assert.deepEqual(await sizes(), [['40 lb', '0.3 ft³', S.lb40.bags, S.lb40.weight], ['50 lb', '0.375 ft³', S.lb50.bags, S.lb50.weight],
     ['60 lb', '0.45 ft³', S.lb60.bags, S.lb60.weight], ['80 lb', '0.6 ft³', S.lb80.bags, S.lb80.weight],
-    ['20 kg', '0.01 m³', S.kg20.bags, S.kg20.weight], ['25 kg', '0.01 m³', S.kg25.bags, S.kg25.weight]]);
+    ['20 kg', '0.01 m³', S.kg20.bags, S.kg20.weight], ['25 kg', '0.012 m³', S.kg25.bags, S.kg25.weight]]);
   assert.equal(await page.getAttribute('#cc-sizes tr:nth-child(4)', 'class'), 'cc-now');
   assert.deepEqual(await lines('#cc-cost-out'), []);
   // A first visit keeps a clean address.
@@ -125,6 +125,12 @@ module.exports = async ({ page, open, assert, fixtures, url, base }) => {
   await typeSel(2).selectOption('wall');
   await dim(2, 'l').fill(`20'`); await dim(2, 'h').fill(`8'`); await dim(2, 't').fill('8');
   assert.equal(await formula(2), `20 ft × 8 ft × 8 in ≈ ${X.kinds.wall.ft3} ft³ ≈ ${X.kinds.wall.yd3} yd³`);
+  // Every box is named by its own label, also the Height box, whose id must not be the pour heading's.
+  const unlabelled = () => page.$$eval('#cc label', ls => ls.filter(l => !l.control).map(l => l.textContent));
+  const ids = () => page.$$eval('[id]', es => es.map(e => e.id).filter((id, k, all) => all.indexOf(id) !== k));
+  assert.deepEqual(await unlabelled(), []);
+  assert.deepEqual(await ids(), [], 'no id twice');
+  assert.equal(await page.getByLabel('Height (ft), pour 3', { exact: true }).inputValue(), `8'`);
   await typeSel(2).selectOption('column');
   assert.deepEqual(await pour(2).locator('.cc-tubes button').allTextContents(), ['6 in', '8 in', '10 in', '12 in', '14 in', '16 in', '18 in', '24 in']);
   await pour(2).locator('[data-tube="10"]').click();
@@ -135,16 +141,26 @@ module.exports = async ({ page, open, assert, fixtures, url, base }) => {
   assert.equal(await sub(2), `${X.kinds.column_4.yd3} yd³`);
   assert.equal(await formula(2), `π × (10 in ÷ 2)² × 4 ft × 4 ≈ ${X.kinds.column_4.ft3} ft³ ≈ ${X.kinds.column_4.yd3} yd³`);
   assert.equal(await alt(2), 'Sketch. 4 round columns, each 10 in across and 4 ft high.');
+  assert.deepEqual(await unlabelled(), []);
+  assert.deepEqual(await ids(), [], 'no id twice');
+  assert.equal(await page.getByLabel('Height (ft), pour 3', { exact: true }).inputValue(), `4'`);
   await typeSel(2).selectOption('steps');
   await dim(2, 'n').fill('3'); await dim(2, 'r').fill('7'); await dim(2, 'u').fill('11'); await dim(2, 'w').fill(`4'`); await dim(2, 'p').fill(`3'`);
   assert.equal(await sub(2), `${X.kinds.steps_landing.yd3} yd³`);
   assert.equal(await formula(2), `7 in × 11 in × 4 ft × (3 × 4 ÷ 2) + 3 ft × 4 ft × (3 × 7 in) ≈ ${X.kinds.steps_landing.ft3} ft³ ≈ ${X.kinds.steps_landing.yd3} yd³`);
   await dim(2, 'p').fill('');
   assert.equal(await formula(2), `7 in × 11 in × 4 ft × (3 × 4 ÷ 2) ≈ ${X.kinds.steps.ft3} ft³ ≈ ${X.kinds.steps.yd3} yd³`);
+  await dim(2, 'p').fill('0');
+  assert.equal(await formula(2), `7 in × 11 in × 4 ft × (3 × 4 ÷ 2) ≈ ${X.kinds.steps.ft3} ft³ ≈ ${X.kinds.steps.yd3} yd³`, 'a landing of 0 is none');
+  await dim(2, 'p').fill('');
   assert.equal(await alt(2), 'Sketch. Steps: 3 steps, each 7 in high and 11 in deep, 4 ft wide, with no landing.');
   await typeSel(2).selectOption('curb');
-  await dim(2, 'l').fill(`60'`); await dim(2, 'cd').fill('6'); await dim(2, 'ch').fill('18'); await dim(2, 'gw').fill('24'); await dim(2, 'gt').fill('6');
-  assert.equal(await formula(2), `60 ft × (6 in × 18 in + 24 in × 6 in) = ${X.kinds.curb.ft3} ft³ ≈ ${X.kinds.curb.yd3} yd³`);
+  await dim(2, 'l').fill(`60'`); await dim(2, 'cd').fill('6'); await dim(2, 'ch').fill('18'); await dim(2, 'gw').fill('24'); await dim(2, 'gt').fill('7');
+  assert.equal(await formula(2), `60 ft × (6 in × 18 in + 24 in × 7 in) = ${X.kinds.curb.ft3} ft³ ≈ ${X.kinds.curb.yd3} yd³`);
+  assert.equal(await sub(2), `${X.kinds.curb.yd3} yd³`);
+  assert.equal(await alt(2), 'Sketch. Kerb and gutter 60 ft long: kerb 6 in deep and 18 in high, gutter 24 in wide and 7 in thick.');
+  assert.deepEqual(await pour(2).locator('label').allTextContents(), ['Name, pour 3', 'Pour, pour 3', 'Length (ft), pour 3', 'Kerb depth (in), pour 3',
+    'Kerb height (in), pour 3', 'Gutter width (in), pour 3', 'Flag thickness (in), pour 3']);
   await typeSel(2).selectOption('posts');
   await modeSel(2).selectOption('rd');
   assert.equal(await pour(2).locator('label[for$="-ps"]').textContent(), 'Post diameter (in), pour 3');
@@ -202,6 +218,10 @@ module.exports = async ({ page, open, assert, fixtures, url, base }) => {
   await dim(2, 't').press('Enter');
   assert.equal(await msg(2), 'Thickness must be more than 0.');
   assert.equal(await text('#cc-big'), `${E.total.yd3} yd³`);
+  await page.click('#cc-copy');
+  await page.waitForFunction(async () => (await navigator.clipboard.readText()).includes('\nNot counted: '));
+  const partial = (await page.evaluate(() => navigator.clipboard.readText())).split('\n');
+  assert.deepEqual([partial[3], partial[5]], ['3. Pour 3: slab 12 ft × 10 ft × 0 (not counted)', 'Not counted: Pour 3']);
   await pour(2).locator('[data-act="del"]').click();
   assert.equal(await count(), 2);
   assert.equal(await text('#cc-total-msg'), '');
@@ -236,8 +256,11 @@ module.exports = async ({ page, open, assert, fixtures, url, base }) => {
     ['cc-weight', `${S.kg20.weight} (${S.kg20.other} lb)`, `${S.kg20.bags} × 20 kg, before the water goes in`]]);
   assert.equal(await text('#cc-yield-src'), 'Tarmac’s data sheet for Blue Circle Multi-Purpose Concrete (UK): about 0.01 m³ per 20 kg bag. Heidelberg Materials states 0.008 m³ for its 40N Concrete.');
   assert.equal(await page.getAttribute('#cc-sizes tr:nth-child(5)', 'class'), 'cc-now');
+  // A 25 kg bag holds more than a 20 kg one: Sakrete's 0.012 m³ (Kilsaran's table: 40 bags make about 0.5 m³).
   await page.selectOption('#cc-bag', 'kg25');
-  assert.equal(await text('#cc-yield-src'), 'Kilsaran’s data sheet for KPRO Multi-Purpose Concrete (Ireland): about 0.01 m³ per 25 kg bag. Sakrete states 0.012 m³ for its 25 kg bag sold in Canada.');
+  assert.deepEqual([await page.inputValue('#cc-yield'), await page.inputValue('#cc-yield-u')], ['0.012', 'm3']);
+  assert.equal(await text('#cc-bags-n b'), S.kg25.bags);
+  assert.equal(await text('#cc-yield-src'), 'Sakrete’s data sheet for its High-Strength Concrete Mix: 0.012 m³ (0.41 ft³) per 25 kg bag sold in Canada. Kilsaran’s table for KPRO Multi-Purpose Concrete (Ireland) gives about 0.5 m³ from 40 bags.');
   await page.selectOption('#cc-bag', 'lb80');
   await page.fill('#cc-yield', '0.66');
   assert.deepEqual((await lines('#cc-bag-out'))[0], ['cc-bags-n', B.y066, `${E.buy.ft3} ft³ ÷ 0.66 ft³ ≈ ${B.y066_exact}, rounded up`]);
@@ -305,12 +328,14 @@ module.exports = async ({ page, open, assert, fixtures, url, base }) => {
   await page.fill('#cc-fee', '£100');
   await page.press('#cc-fee', 'Enter');
   assert.equal(await text('#cc-cost-msg'), 'The prices use two currency signs, $ and £: use one currency.');
+  await waitText('#cc-status', `Total ${E.total.yd3} cubic yards. ${S.lb80.bags} bags of 80 lb with the waste margin. The prices use two currency signs, $ and £: use one currency.`);
   assert.deepEqual(await invalid(page.locator('#cc-fee')), ['true', 'cc-fee-read cc-cost-msg']);
   assert.equal(await page.getAttribute('#cc-pb', 'aria-invalid'), null);
   await page.fill('#cc-fee', '100'); await page.fill('#cc-rp', '165'); await page.fill('#cc-min', '1');
   await page.press('#cc-min', 'Enter');
   assert.equal(await text('#cc-cost-msg'), '');
   assert.deepEqual(await lines('#cc-cost-out'), costWith(C.min1, C.min1.order));
+  await waitText('#cc-status', `Total ${E.total.yd3} cubic yards. ${S.lb80.bags} bags of 80 lb with the waste margin. Ready-mix costs $${C.min1.diff} less.`);
 
   // ---- Copy, the CSV and a link all bring the result up to date first. ----
   await page.click('#cc-copy');
@@ -339,7 +364,7 @@ module.exports = async ({ page, open, assert, fixtures, url, base }) => {
     `Volume with waste,${E.buy.ft3},ft³`, `Volume with waste,${E.buy.yd3},yd³`, `Volume with waste,${E.buy.m3},m³`,
     'Bag,80,lb', 'Yield per bag,0.6,ft³', `Bags,${S.lb80.bags},bags`, `Weight to carry,${S.lb80.weight.replace(/,| lb/g, '')},lb`, `Weight to carry,${S.lb80.other.replace(/,/g, '')},kg`,
     `Bags of 40 lb at 0.3 ft³,${S.lb40.bags},bags`, `Bags of 50 lb at 0.375 ft³,${S.lb50.bags},bags`, `Bags of 60 lb at 0.45 ft³,${S.lb60.bags},bags`,
-    `Bags of 80 lb at 0.6 ft³,${S.lb80.bags},bags`, `Bags of 20 kg at 0.01 m³,${S.kg20.bags},bags`, `Bags of 25 kg at 0.01 m³,${S.kg25.bags},bags`,
+    `Bags of 80 lb at 0.6 ft³,${S.lb80.bags},bags`, `Bags of 20 kg at 0.01 m³,${S.kg20.bags},bags`, `Bags of 25 kg at 0.012 m³,${S.kg25.bags},bags`,
     'Price per bag,6.98,$', 'Ready-mix price,165,$ per yd³', 'Delivery or short-load fee,100,$', 'Minimum order,1,yd³',
     `Cost of bags,${C.bags},$`, `Cost of ready-mix,${C.min1.rm},$`, `Ready-mix cheaper from,${C.min1.even},yd³`, '',
   ].join('\r\n');
@@ -357,6 +382,14 @@ module.exports = async ({ page, open, assert, fixtures, url, base }) => {
   await pour(0).locator('.cc-name input').fill('Patio');
   await pour(1).locator('.cc-name input').fill('Fence posts');
 
+  // ---- Ready-mix priced per cubic metre: the order, the cost and the break-even in m³. ----
+  await page.selectOption('#cc-ru', 'm3'); await page.fill('#cc-rp', '216');
+  assert.equal(await text('#cc-min-l'), 'Minimum order (m³)');
+  assert.deepEqual((await lines('#cc-cost-out')).slice(1), [
+    ['cc-cost-rm', `$${C.m3.rm}`, `${C.m3.order} m³ × $216.00 + $100.00 fee`],
+    ['cc-cost-verdict', `Ready-mix costs $${C.m3.diff} less.`, ''],
+    ['cc-cost-even', `Ready-mix becomes cheaper from about ${C.m3.even} m³ (about ${C.m3.even_bags} bags of 80 lb) at these prices.`, '']]);
+
   // ---- The link brings back exactly what was on screen. ----
   await page.click('#cc-link');
   const link = await page.evaluate(() => navigator.clipboard.readText());
@@ -369,8 +402,10 @@ module.exports = async ({ page, open, assert, fixtures, url, base }) => {
   for (const sel of ['#cc-waste-out', '#cc-bag-out', '#cc-cost-out']) assert.deepEqual(await lines(sel, p2), await lines(sel), sel);
   assert.deepEqual(await sizes(p2), await sizes());
   assert.equal(await p2.inputValue('#cc-pb'), '$6.98');
+  assert.equal(await p2.inputValue('#cc-ru'), 'm3');
   assert.equal(await dim(1, 'ps', p2).inputValue(), '3½');
   await p2.close();
+  await page.selectOption('#cc-ru', 'yd3'); await page.fill('#cc-rp', '165');
 
   // ---- Units: switching converts what was typed, and switching straight back restores it. ----
   await page.selectOption('#cc-unit', 'm');
@@ -463,6 +498,7 @@ module.exports = async ({ page, open, assert, fixtures, url, base }) => {
   await page.keyboard.press('Space');
   assert.equal(await count(), 4);
   assert.equal(await page.evaluate(() => document.activeElement.value), 'Shed base (copy)');
+  assert.deepEqual([await dim(2, 'l').inputValue(), await dim(2, 'w').inputValue(), await dim(2, 't').inputValue(), await sub(2)], [`8'`, `6' 9"`, '4', '0.67 yd³']);
   await page.focus('.cc-pour >> nth=2 >> [data-act="del"]');
   await page.keyboard.press('Enter');
   assert.equal(await count(), 3);
@@ -540,6 +576,26 @@ module.exports = async ({ page, open, assert, fixtures, url, base }) => {
   assert.equal(await count(), 2);
   assert.equal(await text('#cc-hash-note'), 'The page address holds more than this page can read, so the example is shown instead.');
 
+  // A list whose pours were all removed comes back empty from its link.
+  await page.goto(url);
+  await pour(0).locator('[data-act="del"]').click();
+  await pour(0).locator('[data-act="del"]').click();
+  assert.equal(await count(), 0);
+  await page.click('#cc-link');
+  await page.waitForFunction(async () => (await navigator.clipboard.readText()).includes('&p=&'));
+  const emptyLink = await page.evaluate(() => navigator.clipboard.readText());
+  const p3 = await page.context().newPage();
+  await p3.goto(emptyLink);
+  await p3.waitForSelector('#cc-add');
+  assert.equal(await count(p3), 0);
+  assert.equal(await text('#cc-big', p3), '–');
+  await p3.close();
+  // One bag is one bag, also where ready-mix becomes cheaper (from 2 ÷ (315 − 180) yd³, about 0.67 of a bag).
+  await page.goto(url + "#v=1&u=ft&p=a,s,,3',1',2&w=10&b=lb80&pb=%247&rp=180&f=2&d=p");
+  await page.press('#cc-waste', 'Enter');
+  assert.equal(await text('#cc-cost-even b'), 'Ready-mix becomes cheaper from about 0.01 yd³ (about 1 bag of 80 lb) at these prices.');
+  await waitText('#cc-status', 'Total 0.02 cubic yards. 1 bag of 80 lb with the waste margin. Ready-mix costs $1.33 less.');
+
   // ---- A megabyte pasted into a box is refused at once. ----
   await page.goto(url);
   const pasted = await cpuMs(async () => {
@@ -570,6 +626,9 @@ module.exports = async ({ page, open, assert, fixtures, url, base }) => {
   assert.equal(await dp.locator('.cc-pour input[data-f="l"] + .cc-read').textContent(), 'Read as 1,25 m, with a decimal comma');
   assert.equal(await sub(0, dp), '0,469 m³');
   assert.equal(await dp.textContent('#cc-bags-n b'), X.comma_bags80);
+  await dp.fill('#cc-pb', '1,250');
+  assert.equal(await dp.textContent('#cc-pb-read'), 'Read as 1,25, with a decimal comma');
+  await dp.fill('#cc-pb', '');
   await dp.waitForFunction(() => /&d=c$/.test(location.hash));
   const deLink = await dp.evaluate(() => location.href);
   await de.close();
@@ -585,6 +644,8 @@ module.exports = async ({ page, open, assert, fixtures, url, base }) => {
   await dim(0, 'l', ep).fill('1,250'); await dim(0, 'w', ep).fill('1'); await dim(0, 't', ep).fill('10');
   assert.equal(await ep.locator('.cc-pour input[data-f="l"] + .cc-read').textContent(), 'Read as 1250 m, with a comma between thousands');
   assert.equal(await sub(0, ep), '125 m³');
+  await ep.fill('#cc-pb', '1,250');
+  assert.equal(await ep.textContent('#cc-pb-read'), 'Read as 1250, with a comma between thousands');
   await en.close();
 
   // ---- A phone with touch: tap, type and read the answer; targets are big enough. ----
