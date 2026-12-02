@@ -34,7 +34,8 @@
  * whose advice names other formats. Errors without a .code come from the
  * browser or mediabunny: TTAudio.describe(err, drm) turns any error into a
  * sentence (memory, decoding, protection, or "Something went wrong").
- *   LOAD         load(): mediabunny could not be fetched (offline, blocked).
+ *   LOAD         load(): mediabunny could not be fetched (offline, blocked);
+ *                convert() to MP3: its MP3 encoder could not be fetched.
  *   EMPTY        open(): the file has no bytes.
  *   UNREADABLE   open(): no container mediabunny reads.
  *   FREE_FORMAT  open(), mp3Frames(): a free-format MP3 (its frames state no
@@ -56,8 +57,10 @@
  *                (damaged, or too big for the memory of the device).
  *   ALAC_CLOSED  the same: the file's Apple Lossless decoder was closed to
  *                keep within limits.alac while another file was opened (a
- *                decoder that is answering reads is never closed); trying
- *                again opens it again.
+ *                decoder that is answering reads, or that scan() or
+ *                convert() is reading, is never closed); trying again opens
+ *                it again. Also from decodeSource() when the media was
+ *                closed while its decoder waited to open.
  *   TOO_LONG     decodeSource(), convert(): the track must be decoded whole,
  *                and it is longer than limits.whole seconds (.limit).
  *   NOT_AAC      convert() with format 'copy': only AAC is copied to .m4a.
@@ -65,14 +68,15 @@
  *                MP3 over limits.mp3 (either not written into o.writable)
  *                (.bytes, .limit, .format 'wav' or 'mp3').
  *   NO_ENCODER   convert(): the browser cannot write the format (MP3
- *                without WebAssembly SIMD, or the encoder did not load).
+ *                without WebAssembly SIMD).
  *   CANNOT_COPY  convert() with format 'copy': the packets cannot be copied.
  *   CANCELLED    convert(): job.cancel() was called (isCancel(err) is true).
  *
  * LOADING
  *   TTAudio.load() -> Promise. Loads mediabunny and, where WebAssembly SIMD
  *     exists, its MP3 encoder; once (later calls share the promise; after a
- *     failure the next call tries again). Rejects with LOAD.
+ *     failure the next call tries again). Rejects with LOAD. An MP3 encoder
+ *     that did not load does not fail it: convert() to MP3 tries again.
  *   TTAudio.MB        the Mediabunny namespace once loaded (null before).
  *   TTAudio.simd      true when WebAssembly SIMD exists (the MP3 encoder needs it).
  *   TTAudio.canWriteMp3() -> true once the MP3 encoder is registered.
@@ -175,15 +179,21 @@
  *     decoded with decodeAudioData at its own rate and kept as 16-bit PCM in
  *     a WAV held in memory (base = 0), so 24-bit and float WAVs made from it
  *     carry 16 bits; one such decode is kept at a time, for the last media
- *     and track asked for. An ALAC track is read through a WAV of 16 or
+ *     and track asked for (one that scan() or convert() is still reading is
+ *     kept until it is done, and the next is made after that, so that a job
+ *     is never cut off and two are never held; buffers() is not counted, so
+ *     stop playing first). An ALAC track is read through a WAV of 16 or
  *     24-bit PCM that its decoder fills as mediabunny reads it (base = 0):
  *     the decoder (a worker holding the whole file) is kept per media until
  *     release() or close(), or until the files held would pass limits.alac,
  *     when the one used least recently is closed unless it is answering
- *     reads. Rejects with NO_DECODE, TOO_LONG or ALAC_FAILED (also for an
- *     ALAC file with a frame that starts as no valid frame does: the
- *     decoder would make full-scale noise of it); reads of an
- *     ALAC track's sound can fail with ALAC_FAILED or ALAC_CLOSED.
+ *     reads (one that scan() or convert() is reading is not closed: the new
+ *     one waits for it to be done, and is not opened if close() comes
+ *     meanwhile: ALAC_CLOSED). Rejects with NO_DECODE, TOO_LONG,
+ *     ALAC_CLOSED or ALAC_FAILED (also for an ALAC file with a frame that
+ *     starts as no valid frame does: the decoder would make full-scale
+ *     noise of it); reads of an ALAC track's sound can fail with
+ *     ALAC_FAILED or ALAC_CLOSED.
  *   TTAudio.release(media)  drops the whole decode of media, if it holds one,
  *     and its ALAC decoder (a later decodeSource() starts a new one).
  *   TTAudio.buffers(src, from, to) -> async iterable of mediabunny's
@@ -287,7 +297,7 @@
  *     promise resolves { blob, ext ('mp3' | 'wav' | 'm4a'), mime, sampleRate,
  *     channels, samples (MP3, WAV, AAC: per channel, as written), kbps (MP3,
  *     AAC), sampleFormat (WAV) }; with writable, blob is null, streamed is true
- *     and size is the bytes written. Rejects with CANCELLED, NO_DECODE,
+ *     and size is the bytes written. Rejects with CANCELLED, LOAD, NO_DECODE,
  *     TOO_LONG, NOT_AAC, TOO_BIG, NO_ENCODER, CANNOT_COPY, ALAC_FAILED or
  *     ALAC_CLOSED, or another error.
  *     MP3, WAV and AAC are made by the engine's own pipeline: the sound
@@ -392,7 +402,9 @@
  *     playback to those samples; decoded by ffmpeg or Chromium it is the
  *     whole file's decoded sound from start to end, bit for bit. Players
  *     that ignore the tag also play the lead (25 to 105 ms at 44.1 kHz,
- *     up to 0.4 s at 8 kHz) and up to a frame after the end. In ffmpeg 6
+ *     up to 0.4 s at 8 kHz) and up to a frame after the end, or up to
+ *     3,566 samples (81 ms at 44.1 kHz) after a cut shorter than seven
+ *     frames, which gets the frames after it (padding - 529). In ffmpeg 6
  *     (not in Chromium) a cut that lies within one frame (26 ms at 44.1
  *     kHz) keeps that frame's samples before start too. Joins (a middle
  *     cut out) and fades need re-encoding.
@@ -619,17 +631,26 @@
     scripts.set(url, p);
     return p;
   }
-  var libPromise = null;
+  var libPromise = null, mp3Promise = null;
   function load() {
     if (!libPromise) {
       libPromise = loadScript(LIB_URL).then(function () {
         if (!window.Mediabunny) throw new Error('no library');
         MB = api.MB = window.Mediabunny;
-        if (!SIMD) return;
-        return loadScript(MP3_URL).then(function () { window.MediabunnyMp3Encoder.registerMp3Encoder(); mp3Ok = true; }, function () {});
+        return loadMp3().catch(function () {});
       }).catch(function (e) { libPromise = null; throw coded('LOAD', TEXT.load, { cause: e }); });
     }
     return libPromise;
+  }
+  // The LAME MP3 encoder (WebAssembly SIMD), with mediabunny; convert()
+  // tries again when it did not load then (offline for a moment).
+  function loadMp3() {
+    if (!SIMD) return Promise.resolve();
+    if (!mp3Promise) {
+      mp3Promise = loadScript(MP3_URL).then(function () { window.MediabunnyMp3Encoder.registerMp3Encoder(); mp3Ok = true; })
+        .catch(function (e) { mp3Promise = null; throw coded('LOAD', TEXT.load, { cause: e }); });
+    }
+    return mp3Promise;
   }
   // FFmpeg's AAC encoder (WebAssembly), for browsers without one of their own.
   function loadAac() {
@@ -2133,13 +2154,23 @@
   function alacSource(m, t) {
     var slot = alacSlots.filter(function (x) { return x.m === m && x.t === t; })[0];
     if (slot) { slot.used = ++alacTick; return slot.promise; }
-    var size = (m.audio || m.file).size, held = 0;
+    var size = (m.audio || m.file).size, held = 0, reading = [];
     alacSlots.forEach(function (x) { held += x.size; });
-    // A decoder that is still answering reads stays open, even past the limit.
+    // A decoder that is still answering reads stays open, even past the
+    // limit; one that scan() or convert() is reading is waited for.
     alacSlots.slice().sort(function (a, b) { return a.used - b.used; }).forEach(function (x) {
-      if (held + size > LIMITS.alac && !x.calls.size) { held -= x.size; alacClose(x, coded('ALAC_CLOSED', TEXT.alacClosed)); }
+      if (held + size <= LIMITS.alac) return;
+      if (x.users) reading.push(x.idle);
+      else if (!x.calls.size) { held -= x.size; alacClose(x, coded('ALAC_CLOSED', TEXT.alacClosed)); }
     });
-    slot = { m: m, t: t, size: size, used: ++alacTick, seq: 0, calls: new Map(), dead: null, worker: null };
+    if (held + size > LIMITS.alac && reading.length) {
+      return Promise.race(reading).then(function () {
+        // Closed while it waited (the file was removed): not opened after all.
+        if (!m.input) throw coded('ALAC_CLOSED', TEXT.alacClosed);
+        return alacSource(m, t);
+      });
+    }
+    slot = { m: m, t: t, size: size, used: ++alacTick, seq: 0, calls: new Map(), dead: null, worker: null, users: 0 };
     alacSlots.push(slot);
     slot.promise = alacOpen(slot).catch(function (err) {
       var i = alacSlots.indexOf(slot);
@@ -2192,28 +2223,53 @@
     var input = new MB.Input({ source: source, formats: [MB.WAVE] });
     var track = await input.getPrimaryAudioTrack();
     if (!track) throw alacError(TEXT.alacDamaged);
-    return { input: input, track: track, base: 0 };
+    return { input: input, track: track, base: 0, slot: slot };
   }
 
   // ---------- The sound of a track ----------
   function noDecode(t) { return coded('NO_DECODE', t.unsupported || fill(TEXT.noDecode, { codec: codecName(t) }), { track: t }); }
-  var whole1 = null;   // the one whole-track decode kept: { m, t, promise }
+  var whole1 = null;   // the one whole-track decode kept: { m, t, promise, users, gone, freed }
   function decodeSource(m, ti) {
     var t = m.tracks[ti];
     if (t.alac && t.decodable) return load().then(function () { return alacSource(m, t); });
     if (t.decodable) return Promise.resolve({ input: m.input, track: t.track, base: t.t0 });
     if (!t.whole) return Promise.reject(noDecode(t));
     if (whole1 && whole1.m === m && whole1.t === t) return whole1.promise;
+    // The decode before is let go; this one is made once it is gone, which
+    // waits for a scan or a conversion still reading it.
+    var before = whole1 && whole1.freed;
     releaseWhole();
-    var w = whole1 = { m: m, t: t };
-    w.promise = load().then(function () { return buildWhole(m, t); }).catch(function (err) { if (whole1 === w) whole1 = null; throw err; });
+    var w = whole1 = { m: m, t: t, users: 0, gone: false };
+    w.freed = new Promise(function (r) { w.free = r; });
+    w.promise = Promise.resolve(before).then(load).then(function () { return buildWhole(m, t); })
+      .then(function (src) { src.whole = w; return src; })
+      .catch(function (err) { if (whole1 === w) whole1 = null; w.free(); throw err; });
     return w.promise;
   }
   function releaseWhole() {
     if (!whole1) return;
     var w = whole1;
     whole1 = null;
-    w.promise.then(function (src) { try { src.input.dispose(); } catch (x) { /* ignore */ } }, function () {});
+    w.gone = true;
+    w.promise.then(function (src) { if (!w.users) disposeWhole(src); }, function () {});
+  }
+  function disposeWhole(src) {
+    var w = src.whole;
+    if (w.disposed) return;
+    w.disposed = true;
+    try { src.input.dispose(); } catch (x) { /* ignore */ }
+    w.free();
+  }
+  // scan() and convert() hold a whole decode or an ALAC decoder while they
+  // read it (d = 1, then -1).
+  function holdSource(src, d) {
+    var w = src && (src.whole || src.slot);
+    if (!w) return;
+    if (!w.users) w.idle = new Promise(function (r) { w.toIdle = r; });
+    w.users += d;
+    if (w.users) return;
+    w.toIdle();
+    if (src.whole && w.gone) disposeWhole(src);
   }
   function release(m) {
     if (whole1 && whole1.m === m) releaseWhole();
@@ -2312,6 +2368,10 @@
     return [L, R, M];
   }
   async function scan(src, lv, opts) {
+    holdSource(src, 1);
+    try { return await scanLevels(src, lv, opts); } finally { holdSource(src, -1); }
+  }
+  async function scanLevels(src, lv, opts) {
     opts = opts || {};
     var stopped = opts.stopped || function () { return false; };
     var dur = opts.dur || 0.001, B = lv.buckets, lastDraw = 0, from = src.base + (opts.from > 0 ? opts.from : 0);
@@ -2474,7 +2534,9 @@
     var t = m.tracks[ti], fmt = o.format === 'wav' || o.format === 'copy' || o.format === 'aac' ? o.format : 'mp3';
     var sel = selOf(t, o.sel), len = (sel.end - sel.start) / 1000, tags = o.tags || null;
     if (t.drm) throw drmError(t.drm);
-    if (fmt !== 'copy') return transcode(m, ti, o, job, fmt, sel, len, tags);
+    if (fmt !== 'copy') {
+      try { return await transcode(m, ti, o, job, fmt, sel, len, tags); } finally { holdSource(job.src, -1); }
+    }
     // Original audio: the AAC packets copied into .m4a, cut at packets.
     if (t.codec !== 'aac') throw coded('NOT_AAC', fill(TEXT.notAac, { codec: codecName(t) }), { track: t });
     var trim = {};
@@ -2533,6 +2595,7 @@
     } else if (fmt === 'mp3') {
       plan = mp3Plan(t.sr, o.kbps);
       outRate = plan.sampleRate;
+      if (!mp3Ok) await loadMp3();
       if (!mp3Ok || !(await MB.canEncodeAudio('mp3', { numberOfChannels: ch, sampleRate: outRate, bitrate: plan.kbps * 1000 }))) {
         throw coded('NO_ENCODER', TEXT.noEncoder, { format: fmt });
       }
@@ -2548,7 +2611,8 @@
       // A WAV not written into o.writable is built in memory.
       if (!o.writable && bytes > LIMITS.wav) throw coded('TOO_BIG', fill(TEXT.tooBig, { size: fmtBytes(bytes), limit: fmtBytes(LIMITS.wav) }), { bytes: bytes, limit: LIMITS.wav, format: 'wav' });
     }
-    var src = await decodeSource(m, ti);
+    var src = job.src = await decodeSource(m, ti);
+    holdSource(src, 1);
     if (job.cancelled) throw coded('CANCELLED', 'Conversion cancelled.');
     var a = 0, b = 0;
     var span = len > 0 ? len : 0.001, out = null, enc = null, wav = null, rs = null, inRate = 0, inCh = 0, vol = fx.vol, gain = null;

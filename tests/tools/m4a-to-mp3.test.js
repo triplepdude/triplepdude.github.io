@@ -572,6 +572,84 @@ async function run({ page, open, assert, fixtures, url, tmp }) {
   assert.match(await text('#m2m-format-hint'), /^MP3 at 320 kbps/);
   await page.selectOption('#m2m-bitrate', 'auto');
 
+  // ---------- Apple Lossless files within limits.alac ----------
+  // Each Apple Lossless file being decoded has a decoder (a worker holding
+  // the whole file), and no more files are held than limits.alac: the one
+  // used least recently is closed when another opens, but not one that a
+  // conversion or the waveform is reading, which the other waits for. Here
+  // the limit holds one of the two files, as 300 MB holds one big file on a
+  // phone. The encoder waits for the test, so the job is still running when
+  // the other file is opened.
+  const lim = await browser.newContext({ viewport: { width: 1280, height: 900 }, acceptDownloads: true });
+  const lp = await lim.newPage();
+  watch(lp);
+  await lp.addInitScript(() => {
+    const W = window.Worker;
+    window.__alacWorkers = 0;
+    window.__mostAlacWorkers = 0;
+    window.__alacOpened = [];
+    window.Worker = class extends W {
+      constructor(u, o) {
+        super(u, o);
+        this.__alac = /alac-worker/.test(String(u));
+        if (this.__alac) window.__mostAlacWorkers = Math.max(window.__mostAlacWorkers, ++window.__alacWorkers);
+      }
+      terminate() { if (this.__alac && !this.__gone) { this.__gone = true; window.__alacWorkers--; } return super.terminate(); }
+      postMessage(msg, t) { if (this.__alac && msg && msg.op === 'open') window.__alacOpened.push(msg.file.name); return super.postMessage(msg, t); }
+    };
+  });
+  await lp.goto(url);
+  await lp.evaluate(n => { TTAudio.limits.alac = n; }, fs.statSync(F('alac16.m4a')).size);
+  await lp.setInputFiles('#m2m-file', ['alac16.m4a', 'alac24.m4a'].map(F));
+  await waitRead(lp);
+  await lp.waitForFunction(() => document.getElementById('m2m-peak').textContent !== '');
+  await lp.evaluate(() => {
+    const add = Mediabunny.AudioSampleSource.prototype.add;
+    window.__gate = new Promise(r => { window.__open = r; });
+    Mediabunny.AudioSampleSource.prototype.add = async function (s) { await window.__gate; return add.call(this, s); };
+    const ds = TTAudio.decodeSource;
+    window.__sources = 0;
+    TTAudio.decodeSource = function (...args) { window.__sources++; return ds.apply(this, args); };
+  });
+  await lp.click('#m2m-convert');
+  await lp.waitForFunction(() => /^Converting/.test(document.querySelector('.m2m-file-state').textContent));
+  await row('alac24.m4a', lp).locator('.m2m-edit').click();
+  await lp.waitForFunction(() => window.__sources > 0 && document.getElementById('m2m-edit-name').textContent === 'alac24.m4a');
+  await lp.evaluate(() => window.__open());
+  await waitIdle(lp);
+  assert.equal((await card('alac16.m4a', lp)).msg, '', 'the file being converted when another was opened converts');
+  checkMp3(verify('mp3', (await fetchFile('alac16.m4a', lp)).bytes), { rate: 44100, channels: 2, kbps: 320, samples: exp['alac16.m4a'].samples, freq: [1000, 1500] }, 'alac16.mp3 within the limit');
+  assert.equal((await card('alac24.m4a', lp)).msg, '', 'and so does the file opened');
+  checkMp3(verify('mp3', (await fetchFile('alac24.m4a', lp)).bytes), { rate: 48000, channels: 1, kbps: 320, samples: exp['alac24.m4a'].samples, freq: [1000] }, 'alac24.mp3 within the limit');
+  await lp.waitForFunction(() => document.getElementById('m2m-wave-msg').textContent === '' && document.getElementById('m2m-peak').textContent !== '');
+  assert.equal(await lp.evaluate(() => window.__mostAlacWorkers), 1, 'one Apple Lossless decoder at a time');
+  // A file removed while its waveform waits for a decoder is not opened
+  // after all: its decoder would hold the whole file in memory for nothing.
+  await lp.reload();
+  await lp.evaluate(n => { TTAudio.limits.alac = n; }, fs.statSync(F('alac16.m4a')).size);
+  await lp.setInputFiles('#m2m-file', ['alac16.m4a', 'alac24.m4a'].map(F));
+  await waitRead(lp);
+  await lp.waitForFunction(() => document.getElementById('m2m-peak').textContent !== '');
+  await lp.evaluate(() => {
+    const add = Mediabunny.AudioSampleSource.prototype.add;
+    window.__gate = new Promise(r => { window.__open = r; });
+    Mediabunny.AudioSampleSource.prototype.add = async function (s) { await window.__gate; return add.call(this, s); };
+    const ds = TTAudio.decodeSource;
+    window.__sources = 0;
+    TTAudio.decodeSource = function (...args) { window.__sources++; return ds.apply(this, args); };
+  });
+  await lp.click('#m2m-convert');
+  await lp.waitForFunction(() => /^Converting/.test(document.querySelector('.m2m-file-state').textContent));
+  await row('alac24.m4a', lp).locator('.m2m-edit').click();
+  await lp.waitForFunction(() => window.__sources > 0 && document.getElementById('m2m-edit-name').textContent === 'alac24.m4a');
+  await row('alac24.m4a', lp).locator('.m2m-remove').click();
+  await lp.evaluate(() => window.__open());
+  await waitIdle(lp);
+  assert.equal((await card('alac16.m4a', lp)).msg, '', 'the file being converted when the other was removed converts');
+  checkMp3(verify('mp3', (await fetchFile('alac16.m4a', lp)).bytes), { rate: 44100, channels: 2, kbps: 320, samples: exp['alac16.m4a'].samples, freq: [1000, 1500] }, 'alac16.mp3 after alac24.m4a was removed');
+  assert.deepEqual(await lp.evaluate(() => window.__alacOpened), ['alac16.m4a'], 'no decoder is opened for the file removed while it waited');
+  await lim.close();
+
   // ---------- Without WebCodecs audio (Firefox for Android, Safari 16.4 to 18) ----------
   const old = await browser.newContext({ viewport: { width: 1280, height: 900 }, acceptDownloads: true });
   const op = await old.newPage();

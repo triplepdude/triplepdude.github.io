@@ -165,6 +165,12 @@ module.exports = async ({ page, open, assert, fixtures, url, base }) => {
   await setShape('tri', 'bh');
   await dim(3, 'b').fill('12'); await dim(3, 'h').fill('8');
   assert.equal(await sub(3), `${X.shapes.tri_12_8} sq ft`);
+  // Every label has its box, and no id is used twice: an area's heading once shared its id with the
+  // Height box of a triangle or trapezoid, which left the label "Height, area 4" without a control.
+  const labelsWithoutBox = () => page.$$eval('label', ls => ls.filter(l => l.htmlFor && !l.control).map(l => l.textContent));
+  const idsUsedTwice = () => page.evaluate(() => { const n = {}; document.querySelectorAll('[id]').forEach(e => { n[e.id] = (n[e.id] || 0) + 1; }); return Object.keys(n).filter(k => n[k] > 1); });
+  assert.deepEqual(await labelsWithoutBox(), [], 'triangle: every label has its box');
+  assert.deepEqual(await idsUsedTwice(), [], 'triangle: no id is used twice');
   await modeSel(3).selectOption('abc');
   await dim(3, 'a').fill('3'); await dim(3, 'b').fill('4'); await dim(3, 'c').fill('5');
   assert.equal(await sub(3), `${X.shapes.tri_3_4_5} sq ft`);
@@ -177,6 +183,8 @@ module.exports = async ({ page, open, assert, fixtures, url, base }) => {
   await dim(3, 'a').fill('10'); await dim(3, 'b').fill('6'); await dim(3, 'h').fill('5');
   assert.equal(await sub(3), `${X.shapes.trap_10_6_5} sq ft`);
   assert.equal(await formula(3), '(10 + 6) ÷ 2 × 5 = 40 sq ft');
+  assert.deepEqual(await labelsWithoutBox(), [], 'trapezoid: every label has its box');
+  assert.deepEqual(await idsUsedTwice(), [], 'trapezoid: no id is used twice');
   await setShape('ring', 'round');
   await dim(3, 'od').fill('16'); await dim(3, 'id').fill('10');
   assert.equal(await sub(3), `${X.shapes.ring_16_10} sq ft`);

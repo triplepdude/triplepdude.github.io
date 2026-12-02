@@ -2004,6 +2004,36 @@ module.exports = async ({ page, open, assert, fixtures }) => {
   [440, 660, 880].forEach((f, i) => near(a.win[i].freq[0], f, 3, `tone ${i + 1} decoded whole`));
   near(a.win[0].rms[0], 0.5 / Math.SQRT2, 0.02, 'left level decoded whole');
   near(a.win[0].rms[1], 0.25 / Math.SQRT2, 0.012, 'right level decoded whole');
+  // Another file opened in the editor while one converts: one track decoded
+  // whole is kept at a time, and the one being converted is kept until it is
+  // done, so both convert (the new waveform waits for the job). The encoder
+  // waits for the test here, so the job is still running when Edit is pressed.
+  await np.setInputFiles('#m2m-file', F('phone.mov'));
+  await waitRead(np);
+  await np.selectOption('#m2m-bitrate', '128');
+  await np.evaluate(() => {
+    const add = Mediabunny.AudioSampleSource.prototype.add;
+    window.__gate = new Promise(r => { window.__open = r; });
+    Mediabunny.AudioSampleSource.prototype.add = async function (s) { await window.__gate; return add.call(this, s); };
+    const ds = TTAudio.decodeSource;
+    window.__sources = 0;
+    TTAudio.decodeSource = function (...args) { window.__sources++; return ds.apply(this, args); };
+  });
+  await np.click('#m2m-convert');
+  await np.waitForFunction(() => /^Converting/.test(document.querySelector('.m2m-file-state').textContent));
+  await row('phone.mov', np).locator('.m2m-edit').click();
+  await np.waitForFunction(() => window.__sources > 0 && document.getElementById('m2m-edit-name').textContent === 'phone.mov');
+  await np.evaluate(() => window.__open());
+  await waitIdle(np);
+  c = await card('clip.mp4', np);
+  assert.equal(c.msg, '', 'the file being converted when another was opened converts');
+  assert.match(c.state, /^Converted: clip\.mp3, /);
+  checkMp3((await download(() => row('clip.mp4', np).locator('.m2m-dl').click(), np)).bytes, { kbps: 128, sr: 48000, mono: false, seconds: 6, samples: 288000 }, 'clip.mp3 while phone.mov was opened');
+  c = await card('phone.mov', np);
+  assert.equal(c.msg, '', 'and so does the file opened');
+  checkMp3((await download(() => row('phone.mov', np).locator('.m2m-dl').click(), np)).bytes, { kbps: 128, sr: 44100, mono: true, seconds: 2, samples: 88200 }, 'phone.mp3 decoded whole');
+  await waitWave(np);
+  assert.match(await np.textContent('#m2m-peak'), /^Loudest point at this volume: −/, 'its waveform is read once the job is done');
   await nodec.close();
 
   // ---------- Without a streaming decoder (Safari before 26, Firefox on Android) ----------
@@ -2136,6 +2166,32 @@ module.exports = async ({ page, open, assert, fixtures }) => {
   await pp.tap('#m2m-f-wav');
   assert.match(await pp.textContent('#m2m-format-hint'), / Limit on this device: 300\.0 MB per file\.$/, 'a phone builds smaller WAV files');
   await phone.close();
+
+  // ---------- When the converter or its MP3 encoder cannot be loaded (offline) ----------
+  const LOAD = 'The converter could not be loaded. Check the connection and reload the page.';
+  const offline = await browser.newContext({ viewport: { width: 1280, height: 900 }, acceptDownloads: true });
+  const offPage = await offline.newPage();
+  await offPage.route('**/mediabunny.min.js', r => r.abort());
+  await offPage.goto(page.url());
+  await offPage.setInputFiles('#m2m-file', F('clip.mp4'));
+  await offPage.waitForFunction(() => document.querySelector('.m2m-file-msg') && document.querySelector('.m2m-file-msg').textContent !== '');
+  assert.equal((await card('clip.mp4', offPage)).msg, LOAD, 'mediabunny did not load');
+  await offPage.unroute('**/mediabunny.min.js');
+  // Only the MP3 encoder fails: converting says so, rather than that this
+  // browser cannot write MP3, and tries it again the next time.
+  const encPage = await offPage.context().newPage();
+  await encPage.route('**/mediabunny-mp3-encoder.min.js', r => r.abort());
+  await encPage.goto(page.url());
+  await encPage.setInputFiles('#m2m-file', F('clip.mp4'));
+  await waitRead(encPage);
+  await convert(encPage);
+  assert.equal((await card('clip.mp4', encPage)).msg, LOAD, 'the MP3 encoder did not load');
+  await encPage.unroute('**/mediabunny-mp3-encoder.min.js');
+  await convert(encPage);
+  c = await card('clip.mp4', encPage);
+  assert.equal(c.msg, '', 'loaded on the next try');
+  checkMp3((await download(() => row('clip.mp4', encPage).locator('.m2m-dl').click(), encPage)).bytes, { kbps: 192, sr: 48000, mono: false, seconds: 6, samples: 288000 }, 'clip.mp3 once the encoder loaded');
+  await offline.close();
 
   assert.deepEqual(problems, []);
 };
