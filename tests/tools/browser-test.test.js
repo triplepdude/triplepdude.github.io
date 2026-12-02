@@ -228,9 +228,10 @@ module.exports = async ({ page, open, assert, base, url, fixtures }) => {
       'speculation-rules': HTMLScriptElement.supports('speculationrules')
     };
   }, { avif: img('avif'), webp: img('webp'), jxl: img('jxl') });
-  // The independent checks above must themselves be meaningful in this Chromium.
-  for (const id of ['webgl', 'webgl2', 'avif', 'webp', 'wasm', 'wasm-simd', 'has', 'container-queries', 'secure-context', 'vp9', 'opus']) assert.equal(expected[id], true, `Chromium supports ${id}`);
-  for (const id of ['jxl', 'coi', 'sab']) assert.equal(expected[id], false, `${id} is unavailable here`);
+  // The independent checks above must themselves be meaningful in this Chromium,
+  // which decodes JPEG XL again (it was dropped in 2023).
+  for (const id of ['webgl', 'webgl2', 'avif', 'webp', 'jxl', 'wasm', 'wasm-simd', 'has', 'container-queries', 'secure-context', 'vp9', 'opus']) assert.equal(expected[id], true, `Chromium supports ${id}`);
+  for (const id of ['coi', 'sab']) assert.equal(expected[id], false, `${id} is unavailable here`);
   const shown = await page.$$eval('.bt-feat', els => els.map(e => ({
     id: e.dataset.feature, s: e.dataset.supported, val: e.querySelector('.bt-fval').textContent, ico: e.querySelector('.bt-ico').textContent
   })));
@@ -415,7 +416,10 @@ module.exports = async ({ page, open, assert, base, url, fixtures }) => {
   assert.ok(clip.includes(`\nUSER AGENT\n  ${raw.ua}\n`));
   assert.ok(clip.includes('\nCLIENT HINTS\n  Brands: ' + brandText + '\n'));
   assert.ok(clip.includes(`\nFEATURE SUPPORT: ${yes} of ${total}\n`));
-  assert.match(clip, /\n {2}Graphics: \d of 9 \(missing: [^)]*JPEG XL images\)\n/);
+  // The graphics features this Chromium lacks (by the independent checks), by name in page order.
+  const gfxRows = await page.$$eval('.bt-group[data-group="gfx"] .bt-feat', els => els.map(e => [e.dataset.feature, e.querySelector('.bt-fname').textContent]));
+  const gfxMissing = gfxRows.filter(([id]) => !expected[id]).map(([, name]) => name);
+  assert.ok(gfxMissing.length > 0 && clip.includes(`\n  Graphics: ${9 - gfxMissing.length} of 9 (missing: ${gfxMissing.join(', ')})\n`), `graphics line, missing ${gfxMissing.join(', ')}`);
   assert.match(clip, /\n {2}Security & privacy: \d of 9 \(missing: Cross-origin isolation, SharedArrayBuffer\)\n/);
   assert.ok(clip.includes(`\nHARDWARE AND DISPLAY\n  CPU cores: ${hw.cores} logical processors\n`));
   assert.ok(clip.includes('\nPRIVACY AND SETTINGS\n  Cookies: Enabled\n'));

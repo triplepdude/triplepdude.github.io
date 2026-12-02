@@ -21,8 +21,11 @@ module.exports = async ({ page, open, assert }) => {
   };
   const texts = sel => page.$$eval(sel, els => els.map(e => e.textContent));
   const setOpt = async (sel, on) => { if (on) await page.check(sel); else await page.uncheck(sel); await settle(); };
-  const mode = async m => { await page.check(`input[name="tc-mode"][value="${m}"]`); await settle(); };
-  const view = async v => { await page.check(`input[name="tc-view"][value="${v}"]`); await settle(); };
+  // Visitors press a segment's label. The radio inside it is a hidden 1 px input, which Chromium 158
+  // no longer hit-tests at its own centre, so page.check() on it would wait for ever.
+  const pick = async sel => { await page.click(`label:has(> ${sel})`); assert.equal(await page.isChecked(sel), true, `${sel} is picked`); };
+  const mode = async m => { await pick(`input[name="tc-mode"][value="${m}"]`); await settle(); };
+  const view = async v => { await pick(`input[name="tc-view"][value="${v}"]`); await settle(); };
 
   // Empty on load: hint visible, no output.
   assert.equal(await page.isVisible('#tc-hint'), true);
@@ -282,7 +285,7 @@ module.exports = async ({ page, open, assert }) => {
   }
   // While a long result is still being drawn, the report has all of it at once, the blocks that
   // come into view are drawn before the others, and printing draws the rest at once.
-  await page.check('input[name="tc-view"][value="split"]');
+  await pick('input[name="tc-view"][value="split"]');
   await page.waitForFunction(() => document.querySelector('#tc-out .tc-split') && document.querySelector('#tc-out .tc-hole'));
   const [partialDl, drawing] = await Promise.all([page.waitForEvent('download'), page.evaluate(async () => {
     const out = document.querySelector('#tc-out'), holes = () => [...out.querySelectorAll('.tc-hole')];

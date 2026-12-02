@@ -1022,4 +1022,49 @@ module.exports = async ({ page, open, assert, fixtures, url }) => {
   assert.deepEqual(errors, []);
   await cdp.detach();
   await phone.close();
+
+  // ---- A new tab where the PDF reader fails to load: its module arrives cut short, then its worker cannot start ----
+  // A module that arrived but could not run stays failed in the page's module map, so asking for the
+  // same address again fails at once. PDF.js remembers a worker that could not start, as a worker or
+  // in the page, and the file then "could not be opened" until a reload. Each try must ask for both
+  // under new addresses.
+  {
+    const fresh = await page.context().browser().newContext({ acceptDownloads: true });
+    const p3 = await fresh.newPage();
+    const p3errors = [];
+    p3.on('pageerror', e => p3errors.push(e.message));
+    p3.on('console', m => { if (m.type() === 'error' && !/^Failed to load resource/.test(m.text())) p3errors.push(m.text()); });
+    const readerAsks = [], workerAsks = [];
+    let workerDown = false;
+    await p3.route(/\/pdfjs\/pdf\.min\.js(\?.*)?$/, async route => {
+      readerAsks.push(new URL(route.request().url()).search);
+      if (readerAsks.length > 1) return route.fallback();
+      const r = await route.fetch(), body = await r.body();
+      return route.fulfill({ response: r, body: body.subarray(0, body.length >> 1) });
+    });
+    await p3.route(/\/pdfjs\/pdf\.worker\.min\.js(\?.*)?$/, route => {
+      workerAsks.push(new URL(route.request().url()).search);
+      return workerDown ? route.abort('connectionreset') : route.fallback();
+    });
+    await p3.goto(url);
+    await p3.setInputFiles('#p2p-file', fx('pages.pdf'));
+    await p3.waitForFunction(() => document.getElementById('p2p-error').textContent);
+    assert.equal(await p3.textContent('#p2p-error'), 'The PDF reader could not load. Check your connection and try again.');
+    assert.equal(await p3.textContent('#p2p-status'), '');
+    workerDown = true;
+    await p3.evaluate(() => { document.getElementById('p2p-error').textContent = ''; });
+    await p3.setInputFiles('#p2p-file', fx('pages.pdf'));
+    await p3.waitForFunction(() => document.getElementById('p2p-error').textContent);
+    assert.equal(await p3.textContent('#p2p-error'), 'The PDF reader could not load. Check your connection and try again.', 'a worker that cannot start is not a damaged file');
+    assert.equal(await p3.textContent('#p2p-status'), '');
+    workerDown = false;
+    await p3.setInputFiles('#p2p-file', fx('pages.pdf'));
+    await p3.waitForFunction(() => /^pages\.pdf is open/.test(document.getElementById('p2p-status').textContent) || document.getElementById('p2p-error').textContent);
+    assert.equal(await p3.textContent('#p2p-error'), '', 'the reader loads on the next try');
+    assert.equal(await p3.textContent('#p2p-status'), 'pages.pdf is open: 4 pages.');
+    assert.deepEqual(readerAsks, ['', '?try=2', '?try=3']);
+    assert.equal(workerAsks[workerAsks.length - 1], '?try=3');
+    assert.deepEqual(p3errors, []);
+    await fresh.close();
+  }
 };
