@@ -1,0 +1,1393 @@
+---
+title: "Time Calculator: Add and Subtract Hours"
+description: Add and subtract hours, minutes and seconds, multiply or divide a time, and add a duration to a clock time, with exact totals. Runs in your browser.
+category: Date & Time
+keywords: [time calculator, add time calculator, hours and minutes calculator, time calculator clock, clock calculator, time adder, calculate time, time calculator online, time addition calculator]
+howto: |
+  ## How to add and subtract times
+
+  Type one time per line, the way you would write it. Each line shows how
+  it was read and the total so far, and the results below update as you
+  type.
+
+  | You type | Read as |
+  |---|---|
+  | `1:45` | 1 hour 45 minutes |
+  | `1h 45m` or `1 hr 45 min` | 1 hour 45 minutes |
+  | `1.75 h` or `1,75 h` | 1 hour 45 minutes |
+  | `105 min` | 1 hour 45 minutes |
+  | `01:45:30` | 1 hour 45 minutes 30 seconds |
+  | `2d 3h` | 51 hours |
+  | `7 × 8:15` or `7x8:15` | 57 hours 45 minutes |
+
+  Choose − in front of a line, or type `-` first, to subtract it. A line
+  that holds only `× 3` or `÷ 4` multiplies or divides the total so far.
+  **Enter** starts a new line, **Backspace** in an empty line removes it,
+  and the up and down arrow keys move between lines. A number without a
+  unit counts as hours.
+
+  ## Decimal hours and exact sums
+
+  A dot or a comma is a decimal point, not a colon: 8.30 hours is 8 hours
+  18 minutes, because 0.3 × 60 = 18. Type `8:30` for 8 hours 30 minutes.
+  The sums are exact, with no floating-point error: 1.75 h is 6,300
+  seconds and 0.1 h is exactly 6 minutes. Decimal results that need more
+  than four places are rounded, halves away from zero, and marked ≈.
+  Dividing can leave a fraction of a second, as 1:00 ÷ 7 does; the page
+  then shows the seconds to six decimal places and rounds h:mm:ss to the
+  nearest second.
+
+  ## What time will it be?
+
+  Fill in a start time, or press **Now**, to add the total to a clock
+  time. 11:30 PM + 2:45 is 2:15 AM the next day, and 1:00 AM − 3 hours is
+  10:00 PM the day before. Add a date and the answer gets a date too, and
+  any clock change in your own time zone during the span is counted as
+  elapsed time. Under US federal law, clocks in most of the country go
+  back from 2:00 AM to 1:00 AM on the first Sunday in November, which is
+  7 November 2027. So 1 hour after 1:30 AM that night the clock reads
+  1:30 AM again; adding on the clock face alone would give 2:30 AM.
+  When a start time happens twice that night, you choose which one you
+  mean.
+
+  ## Adding up a column from a spreadsheet
+
+  Copy a column of times in Excel or Google Sheets, such as 8:15, 7:45:30
+  or 7.5, and paste it into any line: each value becomes a line of its
+  own. Headings, empty cells and anything that is not a time are skipped
+  and listed with the reason. When the rows hold several columns, the page
+  uses the one with the most times and says which.
+
+  To measure the time between two clock times, use the
+  [hours calculator](/hours-calculator/). For a week of shifts with
+  overtime, use the [time card calculator](/time-card-calculator/), and to
+  count days, weeks or months between dates, the
+  [date calculator](/date-calculator/).
+faq:
+  - q: How do I add hours and minutes in Excel or Google Sheets?
+    a: "Type the times as h:mm and add them with `=SUM(A2:A10)`. In Excel give the total the custom number format `[h]:mm`, and in Google Sheets choose Format > Number > Duration, so that a total over 24 hours is not shown as a time of day. Both store a time as a fraction of a day, so `=A11*24` in a cell formatted as a number gives decimal hours."
+  - q: What is 7.5 hours in hours and minutes?
+    a: "7 hours 30 minutes. Multiply the part after the decimal point by 60: 0.5 × 60 = 30. In the same way 7.25 hours is 7:15, 7.75 hours is 7:45 and 7.1 hours is 7:06."
+  - q: How do I add minutes and seconds, such as song lengths?
+    a: "Choose m:ss under Read 1:45 as. Then 3:45 is 3 minutes 45 seconds, and songs of 3:45, 4:10 and 2:58 add up to 10:53. A time with three parts, such as 1:02:30, is always hours, minutes and seconds."
+  - q: How do I work out the time between two times?
+    a: "Subtract the start from the end: 5:00 PM − 9:00 AM is 8 hours. When the end is earlier than the start, the span crosses midnight, so add 24 hours: 10:00 PM to 6:30 AM is 6:30 + 24:00 − 22:00 = 8:30. The [hours calculator](/hours-calculator/) does this for many rows at once, with breaks."
+  - q: Is anything I type uploaded or saved?
+    a: "No. The arithmetic happens in your browser, and nothing is sent to a server or put in browser storage. The tape is kept only in the page address after the # sign, which browsers do not send to the server, so that a copied link shows the same tape; like any address, it stays in your browser history until you clear it."
+---
+<style>
+.tc-top { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 12px 16px; margin-bottom: 6px; }
+.tc-top > .field { margin: 0; }
+.tc-top > .tc-f-start { flex: 0 1 340px; }
+.tc-top > .tc-f-date { flex: 0 1 220px; }
+.tc-inline { display: flex; gap: 8px; }
+.tc-inline input { flex: 1 1 auto; min-width: 0; }
+.tc-inline .btn { flex: 0 0 auto; }
+.tc-opt { color: var(--muted); font-weight: 400; }
+.tc-top-hint { margin: 0 0 6px; }
+.tc-check { margin: 2px 0 6px; }
+.tc-tape { margin: 18px 0 10px; }
+.tc-head, .tc-line {
+  display: grid;
+  grid-template-columns: 1.75rem 4.25rem minmax(0, 1.25fr) minmax(0, 1.55fr) minmax(0, 0.85fr) 2.75rem;
+  gap: 6px 10px;
+  align-items: center;
+}
+.tc-head { padding: 0 0 6px; border-bottom: 1px solid var(--border); color: var(--muted); font-size: 13px; font-weight: 600; }
+.tc-head .tc-h-run { text-align: right; }
+.tc-line { padding: 8px 0; border-bottom: 1px solid var(--border); }
+.tc-n { color: var(--muted); font-size: 14px; font-variant-numeric: tabular-nums; text-align: right; }
+.tc-op { padding-left: 10px; padding-right: 4px; font-size: 1.15rem; }
+.tc-in { font-variant-numeric: tabular-nums; }
+.tc-read { min-width: 0; color: var(--muted); font-size: 14px; line-height: 1.4; overflow-wrap: anywhere; }
+.tc-run { min-width: 0; font-weight: 600; font-variant-numeric: tabular-nums; text-align: right; overflow-wrap: anywhere; }
+.tc-del { width: 2.75rem; padding: 0; }
+.tc-del svg { width: 16px; height: 16px; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; fill: none; }
+.tc-line .tc-err { grid-column: 3 / -1; margin: 0; }
+.tc-err a { color: inherit; }
+.tc-acts { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 10px 12px; margin: 12px 0 8px; }
+.tc-settings { display: grid; grid-template-columns: repeat(2, 200px); align-items: end; gap: 10px 12px; margin-left: auto; }
+.tc-settings > .field { margin: 0; }
+.tc-hint { margin: 0 0 12px; }
+.tc-info { background: var(--surface-2); border: 1px solid var(--border); color: var(--text); }
+.tc-info ul { margin: 6px 0 0; padding-left: 20px; }
+.tc-results { margin-top: 18px; padding-top: 16px; border-top: 1px solid var(--border); }
+.tc-block { margin: 0 0 18px; }
+.tc-big { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 14px; margin: 0 0 4px; }
+.tc-big .result-big { margin: 0; font-variant-numeric: tabular-nums; }
+.tc-sub { color: var(--muted); font-size: 1.05rem; }
+.tc-big .btn { align-self: center; }
+.tc-words { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; margin: 0 0 14px; font-size: 1.05rem; }
+.tc-results .stat { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; }
+.tc-results .stat b { font-variant-numeric: tabular-nums; }
+.tc-results .stat .btn { margin-top: 6px; }
+.tc-work { margin: 4px 0 10px; color: var(--muted); font-size: 14px; overflow-wrap: anywhere; }
+.tc-warn { background: var(--surface-2); border: 1px solid var(--danger); color: var(--text); }
+.tc-results .stat span { overflow-wrap: anywhere; }
+@media (max-width: 480px) {
+  .tc-results .stats { grid-template-columns: minmax(0, 1fr); gap: 8px; }
+  .tc-results .stat { display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "v btn" "l btn"; align-items: center; column-gap: 10px; padding: 8px 12px; }
+  .tc-results .stat b { grid-area: v; }
+  .tc-results .stat span { grid-area: l; }
+  .tc-results .stat .btn { grid-area: btn; margin: 0; }
+}
+@media (max-width: 640px) {
+  .tc-head { display: none; }
+  .tc-line {
+    grid-template-columns: 4rem minmax(0, 1fr) 2.75rem;
+    grid-template-areas: "op in del" "read read run" "err err err";
+    gap: 6px 8px;
+  }
+  .tc-n { display: none; }
+  .tc-op { grid-area: op; }
+  .tc-in { grid-area: in; }
+  .tc-del { grid-area: del; }
+  .tc-read { grid-area: read; }
+  .tc-run { grid-area: run; }
+  .tc-line .tc-err { grid-area: err; }
+  .tc-top > .tc-f-start, .tc-top > .tc-f-date { flex: 1 1 100%; }
+  .tc-settings { margin-left: 0; flex: 1 1 100%; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); }
+}
+</style>
+
+<div class="tc-top">
+  <div class="field tc-f-start">
+    <label for="tc-start">Start time <span class="tc-opt">(optional)</span></label>
+    <div class="tc-inline">
+      <input type="text" id="tc-start" maxlength="40" autocomplete="off" spellcheck="false" autocapitalize="off" placeholder="e.g. 11:30 PM" aria-describedby="tc-start-msg tc-top-hint">
+      <button class="btn secondary" type="button" id="tc-now" aria-label="Now: the current time and today’s date">Now</button>
+    </div>
+  </div>
+  <div class="field tc-f-date">
+    <label for="tc-date">Date <span class="tc-opt">(optional)</span></label>
+    <input type="date" id="tc-date" min="0001-01-01" max="9999-12-31" autocomplete="off" aria-describedby="tc-date-msg tc-top-hint">
+  </div>
+</div>
+<p class="msg error" id="tc-start-msg"></p>
+<p class="msg error" id="tc-date-msg"></p>
+<p class="hint tc-top-hint" id="tc-top-hint">Fill in a start time to see what the clock reads after the times below. With a date, clock changes in your time zone (<span id="tc-zone">your device’s</span>) are counted. For the time between two clock times, use the <a href="{{ '/hours-calculator/' | relative_url }}" id="tc-hours-link">hours calculator</a>.</p>
+<label class="check tc-check" id="tc-second-wrap" hidden><input type="checkbox" id="tc-second" autocomplete="off"> <span id="tc-second-text">Use the second time</span></label>
+
+<div class="tc-tape" role="group" aria-labelledby="tc-tape-label">
+  <p class="label" id="tc-tape-label">Times to add or subtract</p>
+  <div class="tc-head" aria-hidden="true"><span class="tc-n">#</span><span>Sign</span><span>Time</span><span>Read as</span><span class="tc-h-run">Total so far</span><span></span></div>
+  <div id="tc-lines"></div>
+</div>
+<div class="tc-acts">
+  <button class="btn secondary small" type="button" id="tc-add">+ Add line</button>
+  <button class="btn secondary small" type="button" id="tc-clear">Clear all</button>
+  <div class="tc-settings">
+    <div class="field">
+      <label for="tc-read">Read 1:45 as</label>
+      <select id="tc-read" autocomplete="off">
+        <option value="hm">1 h 45 min (h:mm)</option>
+        <option value="ms">1 min 45 s (m:ss)</option>
+      </select>
+    </div>
+    <div class="field">
+      <label for="tc-format">Clock</label>
+      <select id="tc-format" autocomplete="off">
+        <option value="12">12-hour (11:30 PM)</option>
+        <option value="24">24-hour (23:30)</option>
+      </select>
+    </div>
+  </div>
+</div>
+<p class="hint tc-hint">Type 1:45, 1h 45m, 1.75 h, 105 min, 45 s, 2d 3h or 7 × 8:15. Start a line with − to subtract it, or with × or ÷ and a number to multiply or divide the total so far. Enter adds a line. Paste a column from a spreadsheet into any line to add each value.</p>
+<div class="msg tc-info" id="tc-notice"></div>
+
+<div class="tc-results">
+  <section class="tc-block" id="tc-clock-box" aria-labelledby="tc-clock-label" hidden>
+    <p class="label" id="tc-clock-label">Clock time</p>
+    <div class="tc-big">
+      <p class="result-big" id="tc-clock"></p>
+      <span class="tc-sub" id="tc-clock-day"></span>
+      <button class="btn secondary small" type="button" data-tc-copy="clock" aria-label="Copy clock time">Copy</button>
+    </div>
+    <p class="tc-work" id="tc-clock-work"></p>
+    <p class="msg tc-info" id="tc-clock-note"></p>
+  </section>
+
+  <section class="tc-block" aria-labelledby="tc-total-label">
+    <p class="label" id="tc-total-label">Total</p>
+    <div class="tc-big">
+      <p class="result-big" id="tc-total">0:00</p>
+      <button class="btn secondary small" type="button" data-tc-copy="main" aria-label="Copy total">Copy</button>
+    </div>
+    <div class="tc-words"><span id="tc-words">0 minutes</span> <button class="btn secondary small" type="button" data-tc-copy="words" aria-label="Copy total in days, hours, minutes and seconds">Copy</button></div>
+    <div class="stats">
+      <div class="stat"><b id="tc-hms">0:00:00</b><span>h:mm:ss</span><button class="btn secondary small" type="button" data-tc-copy="hms" aria-label="Copy total as h:mm:ss">Copy</button></div>
+      <div class="stat"><b id="tc-dec">0</b><span>Decimal hours</span><button class="btn secondary small" type="button" data-tc-copy="dec" aria-label="Copy decimal hours">Copy</button></div>
+      <div class="stat"><b id="tc-min">0</b><span>Minutes</span><button class="btn secondary small" type="button" data-tc-copy="min" aria-label="Copy minutes">Copy</button></div>
+      <div class="stat"><b id="tc-sec">0</b><span>Seconds</span><button class="btn secondary small" type="button" data-tc-copy="sec" aria-label="Copy seconds">Copy</button></div>
+    </div>
+    <p class="tc-work" id="tc-explain"></p>
+    <p class="msg tc-warn" id="tc-left"></p>
+  </section>
+
+  <div class="actions">
+    <button class="btn small" type="button" id="tc-copy-tape">Copy tape</button>
+    <button class="btn secondary small" type="button" id="tc-copy-link">Copy link</button>
+  </div>
+</div>
+<p class="visually-hidden" id="tc-status" role="status"></p>
+
+<script>
+{% raw %}
+(function () {
+  'use strict';
+  var $ = TT.$, $$ = TT.$$;
+  // Caps, applied before any pattern runs: lines on the tape, characters in a line, in the start
+  // time, in a paste and in the page address.
+  var MAX_LINES = 1000, MAX_LINE = 100, MAX_CLOCK = 40, MAX_PASTE = 200000, MAX_HASH = 190000, MAX_HASH_READ = 200000;
+  var MIN = 60000, DAY = 86400000;
+  var linesEl = $('#tc-lines'), startIn = $('#tc-start'), dateIn = $('#tc-date'), fmtSel = $('#tc-format'),
+    readSel = $('#tc-read'), secondBox = $('#tc-second'), secondWrap = $('#tc-second-wrap'),
+    noticeEl = $('#tc-notice'), statusEl = $('#tc-status');
+  var uid = 0, last = null;
+
+  function pad2(n) { return (n < 10 ? '0' : '') + n; }
+  function pad2b(n) { return (n < 10n ? '0' : '') + n; }
+  function setText(el, t) { if (el.textContent !== t) el.textContent = t; }
+  // A message, and for a clock time typed into the tape, a pointer to the hours calculator.
+  var HOURS_A = 'For the time between two clock times, use the ', HOURS_B = 'hours calculator', hoursHref = $('#tc-hours-link').getAttribute('href');
+  function setMsg(el, t, link) {
+    if (el.textContent === t + (link ? ' ' + HOURS_A + HOURS_B + '.' : '')) return;
+    el.textContent = t;
+    if (!link) return;
+    var a = document.createElement('a');
+    a.href = hoursHref;
+    a.textContent = HOURS_B;
+    el.append(' ' + HOURS_A, a, '.');
+  }
+  function flag(el, bad) { if (bad) el.setAttribute('aria-invalid', 'true'); else el.removeAttribute('aria-invalid'); }
+  // Digits grouped in threes with commas, without a pattern that slows down on long input.
+  function group(s) { var out = '', n = s.length; for (var i = 0; i < n; i++) { if (i && (n - i) % 3 === 0) out += ','; out += s[i]; } return out; }
+  // Typed text quoted in a message, cut short so a long paste cannot flood the page.
+  function quote(v) { var c = Array.from(String(v).trim().slice(0, 80)); return '“' + (c.length > 30 ? c.slice(0, 30).join('') + '…' : c.join('')) + '”'; }
+  function cut(s, n) { s = String(s == null ? '' : s); return s.length > n ? s.slice(0, n) : s; }
+  function ascii(s) { return s.replace(/\u2212/g, '-'); } // copied text: spreadsheets read only the ASCII minus
+
+  // ---------- Exact fractions on BigInt: durations are rational numbers of seconds ----------
+  function gcd(a, b) { if (a < 0n) a = -a; if (b < 0n) b = -b; while (b) { var t = a % b; a = b; b = t; } return a; }
+  function Q(n, d) { if (d === undefined) d = 1n; if (d < 0n) { n = -n; d = -d; } var g = gcd(n, d) || 1n; return { n: n / g, d: d / g }; }
+  function add(a, b) { return Q(a.n * b.d + b.n * a.d, a.d * b.d); }
+  function mul(a, b) { return Q(a.n * b.n, a.d * b.d); }
+  function div(a, b) { return Q(a.n * b.d, a.d * b.n); }
+  function neg(a) { return { n: -a.n, d: a.d }; }
+  function babs(x) { return x < 0n ? -x : x; }
+  var ZERO = { n: 0n, d: 1n };
+  var LIMIT = 3600n * 1000000000000n; // a total of at most 10^12 hours
+  var MAX_DEN = 1000000000000000000000000n;
+  // To a whole number, halves away from zero.
+  function roundQ(q) { var v = (2n * babs(q.n) + q.d) / (2n * q.d); return q.n < 0n ? -v : v; }
+  // At most k decimals: exact when q ends within k places, otherwise rounded (halves away from
+  // zero) and marked approx. Trailing zeros are dropped, and a value that rounds to 0 has no sign.
+  function decimal(q, k) {
+    var p = 10n ** BigInt(k), v = roundQ(Q(q.n * p, q.d)), a = babs(v);
+    var fp = (a % p).toString().padStart(k, '0').replace(/0+$/, '');
+    return { s: (v < 0n ? '−' : '') + group((a / p).toString()) + (fp ? '.' + fp : ''), approx: (q.n * p) % q.d !== 0n };
+  }
+  // Up to k decimals, cut rather than rounded, with "…" when more digits follow.
+  function expand(q, k) {
+    var n = babs(q.n), ip = n / q.d, r = n % q.d, fp = '';
+    for (var i = 0; i < k && r; i++) { r *= 10n; fp += (r / q.d).toString(); r %= q.d; }
+    return (q.n < 0n ? '−' : '') + group(ip.toString()) + (fp ? '.' + fp : '') + (r ? '…' : '');
+  }
+
+  // ---------- Showing a duration ----------
+  function parts(q) { // rounded to whole seconds
+    var r = roundQ(q), a = babs(r);
+    return { neg: r < 0n, a: a, days: a / 86400n, h: a % 86400n / 3600n, th: a / 3600n, tm: a / 60n, m: a % 3600n / 60n, s: a % 60n };
+  }
+  function fmtHM(q) { var p = parts(q); return (p.neg ? '−' : '') + p.th + ':' + pad2b(p.m) + (p.s ? ':' + pad2b(p.s) : ''); }
+  function fmtHMS(q) { var p = parts(q); return (p.neg ? '−' : '') + p.th + ':' + pad2b(p.m) + ':' + pad2b(p.s); }
+  function fmtMS(q) { var p = parts(q); return (p.neg ? '−' : '') + p.tm + ':' + pad2b(p.s); }
+  function fmtMain(q, mode) { return mode === 'ms' ? fmtMS(q) : fmtHM(q); }
+  function word(n, one, many) { return group(n.toString()) + ' ' + (n === 1n ? one : many); }
+  function fmtWords(q) {
+    var p = parts(q), out = [];
+    if (p.days) out.push(word(p.days, 'day', 'days'));
+    if (p.h) out.push(word(p.h, 'hour', 'hours'));
+    if (p.m) out.push(word(p.m, 'minute', 'minutes'));
+    if (p.s) out.push(word(p.s, 'second', 'seconds'));
+    return out.length ? (p.neg ? '−' : '') + out.join(' ') : '0 minutes';
+  }
+  // Short form for the tape: "2 d 3 h 15 min 30 s", seconds to two decimals, ≈ when rounded.
+  function fmtShort(q) {
+    var n = babs(q.n), cs = (200n * n + q.d) / (2n * q.d), approx = (100n * n) % q.d !== 0n;
+    var a = cs / 100n, c = cs % 100n, out = [];
+    if (a >= 86400n) out.push(group((a / 86400n).toString()) + ' d');
+    if (a % 86400n >= 3600n) out.push(a % 86400n / 3600n + ' h');
+    if (a % 3600n >= 60n) out.push(a % 3600n / 60n + ' min');
+    if (a % 60n || c) out.push(a % 60n + (c ? '.' + pad2b(c).replace(/0$/, '') : '') + ' s');
+    if (!out.length) return approx ? '≈ 0 s' : '0 min';
+    return (approx ? '≈ ' : '') + (q.n < 0n ? '−' : '') + out.join(' ');
+  }
+
+  // ---------- Reading a line ----------
+  var decComma = (function () { try { return (1.5).toLocaleString().indexOf(',') !== -1; } catch (e) { return false; } })();
+  var DIGITS = /[\u0660-\u0669\u06F0-\u06F9\u0966-\u096F\u09E6-\u09EF]/g; // Arabic, Persian, Devanagari, Bengali
+  function toLatin(ch) { var c = ch.charCodeAt(0); return String(c - (c < 0x06F0 ? 0x0660 : c < 0x0966 ? 0x06F0 : c < 0x09E6 ? 0x0966 : 0x09E6)); }
+  var UNITS = new Map(), ABBR = new Map([[604800, 'wk'], [86400, 'd'], [3600, 'h'], [60, 'min'], [1, 's']]);
+  var SMALLER = new Map([[604800, 86400], [86400, 3600], [3600, 60], [60, 1]]);
+  [[604800, 'w wk wks week weeks'], [86400, 'd day days'], [3600, 'h hr hrs hour hours'],
+    [60, 'm min mins minute minutes'], [1, 's sec secs second seconds']].forEach(function (x) {
+    x[1].split(' ').forEach(function (w) { UNITS.set(w, x[0]); });
+  });
+  var OPWORDS = new Map([['x', '*'], ['times', '*'], ['plus', '+'], ['minus', '-']]);
+  var CLOCKWORDS = new Set(['am', 'pm', 'noon', 'midnight']);
+
+  function normalize(raw) {
+    var s = cut(raw, MAX_LINE);
+    // A raised or lowered digit, as in 5², is not part of a number (NFKC would turn it into a 2).
+    if (/[\u00B2\u00B3\u00B9\u2070-\u209F]/.test(s)) return { err: 'raised' };
+    if (/[\t\n\r\v\f]/.test(s)) return { err: 'tab' };
+    s = s.normalize('NFKC').replace(DIGITS, toLatin).replace(/\u066B/g, '.').replace(/\u066C/g, "'")
+      .replace(/[\u2010-\u2014\u2212\uFE63]/g, '-').replace(/[\u00D7\u2715\u2716\u22C5]/g, '*').replace(/[\u00F7\u2215\u2044]/g, '/')
+      .replace(/[\u2019\u02BC]/g, "'").toLowerCase().replace(/\s+/g, ' ').trim();
+    return { s: s };
+  }
+  // One number, exactly. "1,5" and "22,50" have a decimal comma everywhere; "1,500" groups
+  // thousands in English and is 1.5 where the visitor's language writes a decimal comma; "0,500"
+  // is a half everywhere, and "1.000,5" and "1'000.5" group thousands.
+  function readNum(tok) {
+    var s = tok;
+    if (/^[1-9]\d{0,2}(?:'\d{3})+(?:[.,]\d+)?$/.test(s)) s = s.replace(/'/g, '').replace(',', '.');
+    else if (/^[1-9]\d{0,2}(?:\.\d{3})+,\d+$/.test(s) || /^[1-9]\d{0,2}(?:\.\d{3}){2,}$/.test(s)) s = s.replace(/\./g, '').replace(',', '.');
+    else if (/^\d*,\d+$/.test(s) && (decComma || !/^[1-9]\d{0,2},\d{3}$/.test(s))) s = s.replace(',', '.');
+    else if (/^[1-9]\d{0,2}(?:,\d{3})+(?:\.\d+)?$/.test(s)) s = s.replace(/,/g, '');
+    var m = /^(\d*)(?:\.(\d+))?$/.exec(s);
+    if (!m || !(m[1] || m[2])) return { err: 'num', tok: tok };
+    var ip = m[1].replace(/^0+(?=\d)/, ''), fp = (m[2] || '').replace(/0+$/, '');
+    if (ip.replace(/^0$/, '').length > 12 || fp.length > 9) return { err: 'big' };
+    var plain = (ip || '0') + (fp ? '.' + fp : '');
+    return { q: Q(BigInt((ip + fp) || '0'), 10n ** BigInt(fp.length)), plain: plain };
+  }
+  function tokenize(s) {
+    var toks = [], i = 0, m;
+    var reColon = /\d+(?::\d+)+(?:[.,]\d+)?/y, reNum = /\d[\d.,']*\d|\d|[.,]\d+/y, reWord = /[a-z]+\.?/y;
+    while (i < s.length) {
+      var c = s.charAt(i);
+      if (c === ' ') { i++; continue; }
+      if (c === ',' && (i + 1 === s.length || s.charAt(i + 1) === ' ')) { i++; continue; } // "1 hour, 30 minutes"
+      reColon.lastIndex = i;
+      if ((m = reColon.exec(s))) { toks.push({ t: 'colon', v: m[0] }); i = reColon.lastIndex; continue; }
+      reNum.lastIndex = i;
+      if ((m = reNum.exec(s))) { toks.push({ t: 'num', v: m[0] }); i = reNum.lastIndex; continue; }
+      reWord.lastIndex = i;
+      if ((m = reWord.exec(s))) {
+        var w = m[0].replace(/\.$/, '');
+        i = reWord.lastIndex;
+        if (w === 'and') continue;
+        toks.push(OPWORDS.has(w) ? { t: 'op', v: OPWORDS.get(w) } : { t: 'word', v: w });
+        continue;
+      }
+      if ('+-*/'.indexOf(c) !== -1) { toks.push({ t: 'op', v: c }); i++; continue; }
+      return { err: 'char', ch: c };
+    }
+    return { toks: toks };
+  }
+  // hours:minutes, minutes:seconds or hours:minutes:seconds, with an optional decimal part on the
+  // last field and an optional unit after it (1:30 h, 2:30 min).
+  function readColon(tok, unit, mode) {
+    var m = /^(\d+):(\d+)(?::(\d+))?(?:[.,](\d+))?$/.exec(tok);
+    if (!m) return { err: 'colon' };
+    var c = m[3], f = m[4] || '';
+    if (m[1].replace(/^0+(?=\d)/, '').length > 12 || f.length > 9) return { err: 'big' };
+    if (m[2].length !== 2 || (c != null && c.length !== 2)) return { err: 'twoDigits' };
+    if (unit === 1 || unit === 86400 || unit === 604800 || (c != null && unit === 60)) return { err: 'colonUnit' };
+    var kind = c != null ? 'hms' : unit === 3600 ? 'hm' : unit === 60 ? 'ms' : mode;
+    var a = BigInt(m[1]), b = BigInt(m[2]), cc = c != null ? BigInt(c) : 0n;
+    var whole = kind === 'hms' ? a * 3600n + b * 60n + cc : kind === 'hm' ? a * 3600n + b * 60n : a * 60n + b;
+    if (b > 59n || cc > 59n) return { err: 'over59', tok: tok, sug: kind === 'ms' ? fmtMS(Q(whole)) : fmtHM(Q(whole)) };
+    var frac = f ? Q(BigInt(f), 10n ** BigInt(f.length)) : ZERO;
+    var q = add(Q(whole), kind === 'hm' ? mul(frac, Q(60n)) : frac);
+    return { kind: 'dur', q: q, desc: fmtShort(q) };
+  }
+
+  // A line, before its sign is applied: { empty } | { err } |
+  // { lead: '+', '-', '*', '/' or null, terms: [{ sign: 1 or -1, kind: 'dur' or 'num', q, desc }] }.
+  function parse(raw, mode) {
+    var nm = normalize(raw);
+    if (nm.err) return nm;
+    if (!nm.s) return { empty: true };
+    var tk = tokenize(nm.s);
+    if (tk.err) return tk;
+    var toks = tk.toks, i = 0, j;
+    // am, pm, noon and midnight mark a clock time, and so do a and p straight after a number (9a, 9:30 p.m.).
+    for (j = 0; j < toks.length; j++) {
+      var w = toks[j].t === 'word' ? toks[j].v : '';
+      if (CLOCKWORDS.has(w) || ((w === 'a' || w === 'p') && j && toks[j - 1].t !== 'word' && toks[j - 1].t !== 'op')) return { err: 'clock' };
+    }
+    var lead = null;
+    if (toks[0].t === 'op') {
+      lead = toks[0].v;
+      i = 1;
+      if (toks.length === 1) return { empty: true, lead: lead };
+    }
+    function unitAt(k) { return toks[k] && toks[k].t === 'word' && UNITS.has(toks[k].v) ? UNITS.get(toks[k].v) : 0; }
+    function factor() {
+      var t = toks[i];
+      if (!t) return { err: 'missing', op: toks[i - 1] ? toks[i - 1].v : '' };
+      if (t.t === 'op') return { err: 'opOp' };
+      if (t.t === 'word') return { err: 'word', w: t.v };
+      i++;
+      if (t.t === 'colon') {
+        var u = unitAt(i);
+        if (u) i++;
+        return readColon(t.v, u, mode);
+      }
+      var n = readNum(t.v);
+      if (n.err) return n;
+      // A fraction before a unit, as in 1/2 h or 3/4 hour: the unit applies to the whole fraction.
+      if (toks[i] && toks[i].v === '/' && toks[i + 1] && toks[i + 1].t === 'num' && unitAt(i + 2)) {
+        var dn = readNum(toks[i + 1].v);
+        if (dn.err) return dn;
+        if (!dn.q.n) return { err: 'zero' };
+        n = { q: div(n.q, dn.q), plain: n.plain + '/' + dn.plain };
+        i += 2;
+      }
+      if (!unitAt(i)) return { kind: 'num', q: n.q, desc: n.plain };
+      // A run of amounts with units: 1h 45m, 2d 3h, 1.75 h, and 1h 30 (a last bare number counts in the next smaller unit).
+      var q = ZERO, bits = [];
+      for (;;) {
+        var unit = unitAt(i);
+        i++;
+        q = add(q, mul(n.q, Q(BigInt(unit))));
+        bits.push(n.plain + ' ' + ABBR.get(unit));
+        if (!toks[i] || toks[i].t !== 'num') break;
+        var nx = readNum(toks[i].v);
+        if (nx.err) return nx;
+        if (unitAt(i + 1)) { n = nx; i++; continue; }
+        var smaller = SMALLER.get(unit);
+        if (!smaller) return { err: 'trailing' };
+        i++;
+        q = add(q, mul(nx.q, Q(BigInt(smaller))));
+        bits.push(nx.plain + ' ' + ABBR.get(smaller));
+        break;
+      }
+      return { kind: 'dur', q: q, desc: bits.join(' ') };
+    }
+    function term() {
+      var f = factor();
+      if (f.err) return f;
+      var q = f.q, dur = f.kind === 'dur', desc = f.desc, nf = 1;
+      while (toks[i] && toks[i].t === 'op' && (toks[i].v === '*' || toks[i].v === '/')) {
+        var op = toks[i].v;
+        i++;
+        var g = factor();
+        if (g.err) return g;
+        nf++;
+        if (op === '*') {
+          if (dur && g.kind === 'dur') return { err: 'timesTime' };
+          q = mul(q, g.q);
+          dur = dur || g.kind === 'dur';
+          desc += ' × ' + g.desc;
+        } else {
+          if (g.kind === 'dur') return { err: 'byTime' };
+          if (!g.q.n) return { err: 'zero' };
+          q = div(q, g.q);
+          desc += ' ÷ ' + g.desc;
+        }
+      }
+      return { sign: 1, kind: dur ? 'dur' : 'num', q: q, desc: desc, nf: nf };
+    }
+    var terms = [], t = term();
+    if (t.err) return t;
+    terms.push(t);
+    while (toks[i] && toks[i].t === 'op' && (toks[i].v === '+' || toks[i].v === '-')) {
+      var sg = toks[i].v === '-' ? -1 : 1;
+      i++;
+      t = term();
+      if (t.err) return t;
+      t.sign = sg;
+      terms.push(t);
+    }
+    if (i < toks.length) return toks[i].t === 'word' ? { err: 'word', w: toks[i].v } : { err: 'extra' };
+    // With several terms a leading + or − belongs to the first one, as in arithmetic.
+    if (terms.length > 1 && (lead === '+' || lead === '-')) { terms[0].sign = lead === '-' ? -1 : 1; lead = null; }
+    return { lead: lead, terms: terms };
+  }
+
+  // What a read line does to the total so far: { op, q } for + and −, { op, k } for × and ÷.
+  // A sign typed at the start of the line wins over the one chosen in the list.
+  function evaluate(p, selOp, mode) {
+    var single = p.terms.length === 1, op = p.lead && single ? p.lead : selOp;
+    if (p.lead === '*' || p.lead === '/') { if (!single) return { err: 'mulTotal' }; }
+    if (op === '*' || op === '/') {
+      if (!single || p.terms[0].kind !== 'num') return { err: 'mulTotal' };
+      var k = p.terms[0].q;
+      if (op === '/' && !k.n) return { err: 'zero' };
+      return { op: op, k: k, reading: (op === '*' ? '× ' : '÷ ') + p.terms[0].desc };
+    }
+    var unit = mode === 'ms' ? 60n : 3600n, v = ZERO, desc = '';
+    p.terms.forEach(function (t, idx) {
+      var q = t.kind === 'dur' ? t.q : mul(t.q, Q(unit)), d = t.kind === 'dur' ? t.desc : t.desc + (mode === 'ms' ? ' min' : ' h');
+      if (t.sign < 0) q = neg(q);
+      v = add(v, q);
+      desc += idx ? (t.sign < 0 ? ' − ' : ' + ') + d : (t.sign < 0 ? '−' : '') + d;
+    });
+    var eff = op === '-' ? neg(v) : v;
+    if (op === '-') desc = single ? '−' + desc : '−(' + desc + ')';
+    var norm = fmtShort(eff);
+    return { op: op, q: eff, reading: desc === norm ? desc : desc + (norm.charAt(0) === '≈' ? ' ' : ' = ') + norm };
+  }
+
+  function lineMessage(e, raw) {
+    switch (e.err) {
+      case 'raised': return 'Raised or lowered digits, like ², are not part of a time.';
+      case 'tab': return 'A line holds one time. To add a column of times, paste it into a line.';
+      case 'char': return quote(e.ch) + ' is not part of a time. Try 1:45, 1h 45m or 1.75 h.';
+      case 'word': return quote(e.w) + ' is not a unit. Use d, h, min or s, as in 1h 45m.';
+      case 'clock': return quote(raw) + ' is a clock time. Put it in Start time, or type a length of time such as 9:30.';
+      case 'twoDigits': return 'Write minutes and seconds with two digits after a colon, as in 1:05.';
+      case 'over59': return 'Minutes and seconds after a colon go up to 59: ' + quote(e.tok) + ' would be ' + e.sug + '.';
+      case 'colon': return 'Use at most hours:minutes:seconds, such as 26:03:04, or units, such as 1d 2h 3m.';
+      case 'colonUnit': return 'Put h after hours and minutes (1:30 h), or min after minutes and seconds (2:30 min).';
+      case 'big': return 'That number is too long: use at most 12 digits before the decimal point and 9 after it.';
+      case 'num': return quote(e.tok) + ' is not a number. Write decimals as 1.5 or 1,5.';
+      case 'missing': return 'Something is missing after ' + quote(e.op === '*' ? '×' : e.op === '/' ? '÷' : e.op === '-' ? '−' : e.op) + '.';
+      case 'opOp': return 'Two signs in a row: remove one of them.';
+      case 'extra': return 'Put + or − between two times, or press Enter to start a new line.';
+      case 'trailing': return 'Give the last number a unit, as in 1h 30m.';
+      case 'timesTime': return 'A time can be multiplied only by a number, as in 7 × 8:15.';
+      case 'byTime': return 'Divide a time by a number, as in 8:15 ÷ 2.';
+      case 'zero': return 'You cannot divide by zero.';
+      case 'mulTotal': return 'After × or ÷ give one number, such as 7: it multiplies or divides the total so far.';
+      case 'tooLarge': return 'This line would take the total over 1,000,000,000,000 hours.';
+      case 'precision': return 'Too many divisions to keep the total exact. Round this line or remove a division.';
+    }
+    return 'This line cannot be read. Try 1:45, 1h 45m or 1.75 h.';
+  }
+
+  // ---------- Clock times (hours-calculator's reader, with seconds) ----------
+  // Seconds after midnight (0 to 86400), null for an empty field, NaN if unreadable. Accepts 9,
+  // 9:30, 9.30, 9h30, 930, 21:30, 21:30:15, 9:30 pm, 9:30:15 p.m., 9p, noon, midnight and 24:00.
+  function parseClock(raw) {
+    var s = cut(raw, MAX_CLOCK).normalize('NFKC').replace(DIGITS, toLatin).trim().toLowerCase().replace(/\s+/g, ' ');
+    if (!s) return null;
+    if (/^(12(:00)? ?)?noon$/.test(s)) return 43200;
+    if (/^(12(:00)? ?)?midnight$/.test(s)) return 0;
+    var suf = '', sm = /\s*([ap])\.?\s*(m\.?)?$/.exec(s);
+    if (sm) { suf = sm[1]; s = s.slice(0, sm.index); }
+    s = s.replace(/^(\d{1,2}) ?h$/, '$1');
+    var h, m = 0, sec = 0;
+    var a = /^(\d{1,2})(?:\s*[:.h]\s*(\d{2})(?:\s*[:.]\s*(\d{2}))?)?$/.exec(s), b = /^(\d{3,4})$/.exec(s);
+    if (a) { h = +a[1]; m = a[2] ? +a[2] : 0; sec = a[3] ? +a[3] : 0; }
+    else if (b) { h = Math.floor(+b[1] / 100); m = +b[1] % 100; }
+    else return NaN;
+    if (m > 59 || sec > 59) return NaN;
+    if (suf) {
+      if (h > 12 || (h === 0 && suf === 'p')) return NaN;
+      return (h % 12 + (suf === 'p' ? 12 : 0)) * 3600 + m * 60 + sec;
+    }
+    if (h === 24 && !m && !sec) return 86400;
+    if (h > 23) return NaN;
+    return h * 3600 + m * 60 + sec;
+  }
+  function is12() { return fmtSel.value === '12'; }
+  function fmtClock(sec) {
+    var h = Math.floor(sec / 3600), m = Math.floor(sec % 3600 / 60), s = sec % 60, tail = s ? ':' + pad2(s) : '';
+    if (!is12()) return pad2(h) + ':' + pad2(m) + tail;
+    return ((h % 12) || 12) + ':' + pad2(m) + tail + (h < 12 ? ' AM' : ' PM');
+  }
+
+  // ---------- Calendar and the visitor's time zone (time-zone-converter's engine) ----------
+  var MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+  var DAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+  function daysFromCivil(y, m, d) {
+    y -= m <= 2 ? 1 : 0;
+    var era = Math.floor(y / 400), yoe = y - era * 400;
+    var doy = Math.floor((153 * (m + (m > 2 ? -3 : 9)) + 2) / 5) + d - 1;
+    return era * 146097 + yoe * 365 + Math.floor(yoe / 4) - Math.floor(yoe / 100) + doy - 719468;
+  }
+  function civil(z) {
+    var dow = ((z % 7) + 11) % 7;
+    z += 719468;
+    var era = Math.floor(z / 146097), doe = z - era * 146097;
+    var yoe = Math.floor((doe - Math.floor(doe / 1460) + Math.floor(doe / 36524) - Math.floor(doe / 146096)) / 365);
+    var doy = doe - (365 * yoe + Math.floor(yoe / 4) - Math.floor(yoe / 100));
+    var mp = Math.floor((5 * doy + 2) / 153), d = doy - Math.floor((153 * mp + 2) / 5) + 1, m = mp < 10 ? mp + 3 : mp - 9;
+    return { y: yoe + era * 400 + (m <= 2 ? 1 : 0), m: m, d: d, dow: dow };
+  }
+  function dim(y, m) { return daysFromCivil(m === 12 ? y + 1 : y, m === 12 ? 1 : m + 1, 1) - daysFromCivil(y, m, 1); }
+  // Dates in English, in the order of the visitor's region (as the date calculator writes them).
+  var ORDER = (function () {
+    try {
+      var o = new Intl.DateTimeFormat(undefined, { year: 'numeric', month: 'numeric', day: 'numeric' })
+        .formatToParts(new Date(2001, 1, 3)).map(function (p) { return /^(day|month|year)$/.test(p.type) ? p.type.charAt(0) : ''; }).join('');
+      if (/^(dmy|mdy|ymd)$/.test(o)) return o;
+    } catch (e) { /* the default below */ }
+    return 'dmy';
+  })();
+  function fmtDate(z, short) {
+    var c = civil(z), mon = short ? MONTHS[c.m - 1].slice(0, 3) : MONTHS[c.m - 1], day = short ? DAYS[c.dow].slice(0, 3) : DAYS[c.dow];
+    return day + (ORDER === 'mdy' ? ', ' + mon + ' ' + c.d + ', ' + c.y : ' ' + c.d + ' ' + mon + ' ' + c.y);
+  }
+
+  var ZONE = (function () { try { return Intl.DateTimeFormat().resolvedOptions().timeZone || ''; } catch (e) { return ''; } })();
+  var zoneFmt = (function () {
+    try {
+      return new Intl.DateTimeFormat('en-US', {
+        timeZone: ZONE || undefined, hourCycle: 'h23', era: 'short', year: 'numeric', month: 'numeric',
+        day: 'numeric', hour: 'numeric', minute: 'numeric', second: 'numeric'
+      });
+    } catch (e) { return null; }
+  })();
+  function rawOff(ms) { // seconds east of UTC, by the browser's rules
+    if (!zoneFmt) return -new Date(ms).getTimezoneOffset() * 60;
+    var o = {};
+    zoneFmt.formatToParts(new Date(ms)).forEach(function (p) { o[p.type] = p.value; });
+    var y = +o.year;
+    if (/^B/.test(o.era || '')) y = 1 - y;
+    var wall = ((daysFromCivil(y, +o.month, +o.day) * 24 + (+o.hour % 24)) * 60 + +o.minute) * MIN + +o.second * 1000;
+    return Math.round((wall - Math.floor(ms / 1000) * 1000) / 1000);
+  }
+  // The tz 2026f check, copied from the time zone converter. Eight zones changed their rules in
+  // 2026, and browsers with older data still apply the old ones: each period is [start, end) in
+  // minutes since 1970 UTC, the offset older data gives and the offset tz 2026f gives, in minutes
+  // east of UTC. A browser that gives the old offset is corrected; any other answer is trusted.
+  var STALE = {
+    'America/Vancouver': [[29892060,30083640,-480,-420],[30426300,30607800,-480,-420],[30950460,31131960,-480,-420],[31474620,31656120,-480,-420],[31998780,32180280,-480,-420],[32522940,32714520,-480,-420],[33057180,33238680,-480,-420],[33581340,33762840,-480,-420],[34105500,34287000,-480,-420],[34629660,34811160,-480,-420],[35153820,35335320,-480,-420],[35677980,35869560,-480,-420],[36212220,36393720,-480,-420],[36736380,36917880,-480,-420],[37260540,37343520,-480,-420]],
+    'America/Edmonton': [[29892000,30083580,-420,-360],[30426240,30607740,-420,-360],[30950400,31131900,-420,-360],[31474560,31656060,-420,-360],[31998720,32180220,-420,-360],[32522880,32714460,-420,-360],[33057120,33238620,-420,-360],[33581280,33762780,-420,-360],[34105440,34286940,-420,-360],[34629600,34811100,-420,-360],[35153760,35335260,-420,-360],[35677920,35869500,-420,-360],[36212160,36393660,-420,-360],[36736320,36917820,-420,-360],[37260480,37343520,-420,-360]],
+    'America/Inuvik': [[29892000,30083580,-420,-360],[30426240,30607740,-420,-360],[30950400,31131900,-420,-360],[31474560,31656060,-420,-360],[31998720,32180220,-420,-360],[32522880,32714460,-420,-360],[33057120,33238620,-420,-360],[33581280,33762780,-420,-360],[34105440,34286940,-420,-360],[34629600,34811100,-420,-360],[35153760,35335260,-420,-360],[35677920,35869500,-420,-360],[36212160,36393660,-420,-360],[36736320,36917820,-420,-360],[37260480,37343520,-420,-360]],
+    'America/Winnipeg': [[29891940,30083520,-360,-300],[30426180,30607680,-360,-300],[30950340,31131840,-360,-300],[31474500,31656000,-360,-300],[31998660,32180160,-360,-300],[32522820,32714400,-360,-300],[33057060,33238560,-360,-300],[33581220,33762720,-360,-300],[34105380,34286880,-360,-300],[34629540,34811040,-360,-300],[35153700,35335200,-360,-300],[35677860,35869440,-360,-300],[36212100,36393600,-360,-300],[36736260,36917760,-360,-300],[37260420,37343520,-360,-300]],
+    'America/Havana': [[29891820,30083340,-300,-240]],
+    'Africa/Casablanca': [[29831100,30032760,60,0],[30083160,30536760,60,0],[30597240,31050840,60,0],[31101240,31554840,60,0],[31615320,32068920,60,0],[32119320,32583000,60,0],[32633400,33087000,60,0],[33147480,33601080,60,0],[33651480,34105080,60,0],[34165560,34619160,60,0],[34679640,35133240,60,0],[35183640,35637240,60,0],[35697720,36151320,60,0],[36201720,36665400,60,0],[36715800,37169400,60,0],[37229880,37343520,60,0]],
+    'Africa/El_Aaiun': [[29831100,30032760,60,0],[30083160,30536760,60,0],[30597240,31050840,60,0],[31101240,31554840,60,0],[31615320,32068920,60,0],[32119320,32583000,60,0],[32633400,33087000,60,0],[33147480,33601080,60,0],[33651480,34105080,60,0],[34165560,34619160,60,0],[34679640,35133240,60,0],[35183640,35637240,60,0],[35697720,36151320,60,0],[36201720,36665400,60,0],[36715800,37169400,60,0],[37229880,37343520,60,0]],
+    'Europe/Chisinau': [[29579040,29579100,180,120],[29881440,29881500,120,180],[30103200,30103260,180,120],[30415680,30415740,120,180],[30627360,30627420,180,120],[30939840,30939900,120,180],[31151520,31151580,180,120],[31464000,31464060,120,180],[31685760,31685820,180,120],[31988160,31988220,120,180],[32209920,32209980,180,120],[32512320,32512380,120,180],[32734080,32734140,180,120],[33046560,33046620,120,180],[33258240,33258300,180,120],[33570720,33570780,120,180],[33782400,33782460,180,120],[34094880,34094940,120,180],[34306560,34306620,180,120],[34619040,34619100,120,180],[34840800,34840860,180,120],[35143200,35143260,120,180],[35364960,35365020,180,120],[35667360,35667420,120,180],[35889120,35889180,180,120],[36201600,36201660,120,180],[36413280,36413340,180,120],[36725760,36725820,120,180],[36937440,36937500,180,120],[37249920,37249980,120,180]]
+  };
+  var STALE_LINKS = new Map([['Canada/Pacific', 'America/Vancouver'], ['Canada/Mountain', 'America/Edmonton'],
+    ['America/Yellowknife', 'America/Edmonton'], ['Canada/Central', 'America/Winnipeg'], ['America/Rainy_River', 'America/Winnipeg'], ['Cuba', 'America/Havana']]);
+  // From 2041 older data goes on applying the old rules: [the old offset, the tz 2026f one].
+  var STALE_END = 37343520;
+  var STALE_TAIL = new Map([['America/Vancouver', [-480, -420]], ['America/Edmonton', [-420, -360]], ['America/Inuvik', [-420, -360]],
+    ['America/Winnipeg', [-360, -300]], ['Africa/Casablanca', [60, 0]], ['Africa/El_Aaiun', [60, 0]]]);
+  var STALE_ZONE = STALE_LINKS.get(ZONE) || ZONE;
+  var STALE_LIST = Object.prototype.hasOwnProperty.call(STALE, STALE_ZONE) ? STALE[STALE_ZONE] : null;
+  if (STALE_ZONE === 'Europe/Chisinau') {
+    // Moldova's older data changes the clocks an hour early, at 00:00 UTC on the last Sundays of
+    // March and October; those hours are added up to 2100.
+    for (var yy = 2041; yy <= 2100; yy++) {
+      [[3, 180, 120], [10, 120, 180]].forEach(function (x) {
+        var dd = daysFromCivil(yy, x[0], 31), sun = dd - civil(dd).dow;
+        STALE_LIST.push([sun * 1440, sun * 1440 + 60, x[1], x[2]]);
+      });
+    }
+  }
+  function offAt(ms) { // seconds east of UTC in the visitor's time zone, corrected by the check
+    var raw = rawOff(ms);
+    if (!STALE_LIST) return raw;
+    var m = ms / MIN, tail = STALE_TAIL.get(STALE_ZONE);
+    if (m >= STALE_END) return tail && raw === tail[0] * 60 ? tail[1] * 60 : raw;
+    for (var i = 0; i < STALE_LIST.length; i++) {
+      var iv = STALE_LIST[i];
+      if (m < iv[0]) return raw;
+      if (m < iv[1]) return raw === iv[2] * 60 ? iv[3] * 60 : raw;
+    }
+    return raw;
+  }
+  function wallAt(t) {
+    var off = offAt(t), lt = t + off * 1000, days = Math.floor(lt / DAY), c = civil(days);
+    return { y: c.y, days: days, sec: Math.floor((lt - days * DAY) / 1000), off: off };
+  }
+  // The instant of a wall-clock time. A repeated time gives both instants; a skipped time gives the
+  // moment it would have been on the old offset.
+  function fromWall(z, sec) {
+    var w = z * DAY + sec * 1000, before = offAt(w - DAY), after = offAt(w + DAY), found = [];
+    [before, after].forEach(function (o) {
+      var t = w - o * 1000;
+      if (offAt(t) === o && found.indexOf(t) === -1) found.push(t);
+    });
+    found.sort(function (a, b) { return a - b; });
+    if (!found.length) return { t: w - before * 1000, skipped: true, before: before, after: after };
+    return found.length > 1 ? { t: found[0], both: found } : { t: found[0] };
+  }
+  // Clock changes between two instants: [{ t, from, to }], found by sampling every 3 days and
+  // halving each step to the second.
+  var changesCache = { key: '', list: null };
+  function changesBetween(a, b) {
+    var key = a + ':' + b;
+    if (changesCache.key === key) return changesCache.list;
+    var out = [], t = a, cur = offAt(a);
+    while (t < b && out.length < 100) {
+      var nx = Math.min(t + 3 * DAY, b);
+      if (offAt(nx) === cur) { t = nx; continue; }
+      var lo = t, hi = nx;
+      while (hi - lo > 1000) {
+        var mid = lo + Math.max(1, Math.floor((hi - lo) / 2000)) * 1000;
+        if (offAt(mid) === cur) lo = mid; else hi = mid;
+      }
+      var to = offAt(hi);
+      out.push({ t: hi, from: cur, to: to });
+      cur = to;
+      t = hi;
+    }
+    changesCache = { key: key, list: out };
+    return out;
+  }
+  function fmtOff(sec) {
+    if (!sec) return 'UTC';
+    var a = Math.abs(sec), h = Math.floor(a / 3600), m = Math.floor(a % 3600 / 60), s = a % 60;
+    return 'UTC' + (sec < 0 ? '−' : '+') + h + (m || s ? ':' + pad2(m) : '') + (s ? ':' + pad2(s) : '');
+  }
+  function fmtAmount(sec) { // a clock change: "1 hour", "30 minutes"
+    var a = Math.abs(sec), h = Math.floor(a / 3600), m = Math.floor(a % 3600 / 60), s = a % 60, out = [];
+    if (h) out.push(h + (h === 1 ? ' hour' : ' hours'));
+    if (m) out.push(m + (m === 1 ? ' minute' : ' minutes'));
+    if (s) out.push(s + (s === 1 ? ' second' : ' seconds'));
+    return out.join(' ');
+  }
+
+  // ---------- The tape ----------
+  var OPS = ['+', '-', '*', '/'];
+  var OP_NAMES = new Map([['+', 'Add'], ['-', 'Subtract'], ['*', 'Multiply the total'], ['/', 'Divide the total']]);
+  var OP_SHOW = new Map([['+', '+'], ['-', '−'], ['*', '×'], ['/', '÷']]);
+  function makeLine(op, text) {
+    var id = ++uid, row = document.createElement('div');
+    row.className = 'tc-line';
+    row.setAttribute('role', 'group');
+    row.innerHTML =
+      '<span class="tc-n" aria-hidden="true"></span>' +
+      '<select class="tc-op" autocomplete="off"><option value="+">+</option><option value="-">−</option><option value="*">×</option><option value="/">÷</option></select>' +
+      '<input type="text" class="tc-in" id="tc-in' + id + '" maxlength="' + MAX_LINE + '" autocomplete="off" spellcheck="false" autocapitalize="off" aria-describedby="tc-r' + id + ' tc-t' + id + ' tc-e' + id + '">' +
+      '<span class="tc-read" id="tc-r' + id + '"></span>' +
+      '<span class="tc-run" id="tc-t' + id + '"></span>' +
+      '<button class="btn secondary small tc-del" type="button"><svg viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="M3.5 3.5l9 9M12.5 3.5l-9 9"/></svg></button>' +
+      '<p class="msg error tc-err" id="tc-e' + id + '"></p>';
+    row.querySelector('.tc-op').value = OPS.indexOf(op) !== -1 ? op : '+';
+    row.querySelector('.tc-in').value = cut(text, MAX_LINE);
+    return row;
+  }
+  function lines() { return $$('.tc-line', linesEl); }
+  function inputOf(row) { return row.querySelector('.tc-in'); }
+  function opOf(row) { return row.querySelector('.tc-op'); }
+  function renumber() {
+    var list = lines();
+    list.forEach(function (r, i) {
+      var n = i + 1;
+      setText(r.querySelector('.tc-n'), String(n));
+      r.setAttribute('aria-label', 'Line ' + n);
+      opOf(r).setAttribute('aria-label', 'Sign, line ' + n);
+      inputOf(r).setAttribute('aria-label', 'Time, line ' + n);
+      r.querySelector('.tc-del').setAttribute('aria-label', list.length === 1 ? 'Clear line 1' : 'Remove line ' + n);
+    });
+    $('#tc-add').disabled = list.length >= MAX_LINES;
+  }
+  function setLines(items) {
+    linesEl.textContent = '';
+    var frag = document.createDocumentFragment();
+    (items.length ? items : [['+', '']]).forEach(function (it) { frag.appendChild(makeLine(it[0], it[1])); });
+    linesEl.appendChild(frag);
+    renumber();
+  }
+
+  // ---------- Working out the tape ----------
+  function compute() {
+    var mode = readSel.value, R = ZERO, out = [];
+    lines().forEach(function (row, idx) {
+      var input = inputOf(row), raw = input.value, p = parse(raw, mode), r = { row: row, n: idx + 1, raw: raw, op: opOf(row).value };
+      out.push(r);
+      if (p.empty) { r.empty = true; return; }
+      if (p.err) { r.err = p; return; }
+      var e = evaluate(p, r.op, mode);
+      if (e.err) { r.err = e; return; }
+      var next = e.op === '*' ? mul(R, e.k) : e.op === '/' ? div(R, e.k) : add(R, e.q);
+      if (babs(next.n) > LIMIT * next.d) { r.err = { err: 'tooLarge' }; return; }
+      if (next.d > MAX_DEN) { r.err = { err: 'precision' }; return; }
+      R = next;
+      r.e = e;
+      r.run = R;
+    });
+    return { rows: out, total: R, mode: mode };
+  }
+
+  // The clock time after the total: null when no start time or date is given.
+  function clockResult(total) {
+    var start = parseClock(startIn.value), date = readDate();
+    if (start === null && date === null) return null;
+    if (Number.isNaN(start)) return { err: 'start' };
+    if (date && date.bad) return { err: 'date' };
+    var fromMidnight = start === null;
+    if (fromMidnight) start = 0;
+    var T = roundQ(total), res = { start: start, T: T, rounded: total.d !== 1n, fromMidnight: fromMidnight };
+    if (!date) {
+      var end = BigInt(start) + T, days = end / 86400n;
+      if (end < 0n && end % 86400n) days -= 1n;
+      res.days = days;
+      res.tod = Number(end - days * 86400n);
+      return res;
+    }
+    // About 12,700 years: further than any date the page can show.
+    if (babs(T) > 400000000000n) return { err: 'range' };
+    var z = date.z, sec = start;
+    if (sec === 86400) { z += 1; sec = 0; }
+    var fw = fromWall(z, sec), useSecond = !!(fw.both && secondBox.checked);
+    var t0 = fw.both ? fw.both[useSecond ? 1 : 0] : fw.t, t1 = t0 + Number(T) * 1000;
+    var w0 = wallAt(t0), w1 = wallAt(t1);
+    if (w1.y < 1 || w1.y > 9999) return { err: 'range' };
+    res.dated = true;
+    res.z = z; res.sec = sec; res.fw = fw; res.second = useSecond;
+    res.w0 = w0; res.w1 = w1;
+    // Plain clock-face arithmetic, for comparison: the start as typed plus the total.
+    var naive = BigInt(z) * 86400n + BigInt(sec) + T, nd = naive / 86400n;
+    if (naive < 0n && naive % 86400n) nd -= 1n;
+    res.naive = { days: Number(nd), sec: Number(naive - nd * 86400n) };
+    res.shift = (w1.days - res.naive.days) * 86400 + (w1.sec - res.naive.sec);
+    var lo = Math.min(t0, t1), hi = Math.max(t0, t1);
+    res.changes = hi - lo <= 800 * DAY ? changesBetween(lo, hi) : null;
+    return res;
+  }
+  function readDate() {
+    var v = dateIn.value;
+    if (!v) return dateIn.validity && dateIn.validity.badInput ? { bad: true } : null;
+    var m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(v);
+    if (!m) return { bad: true };
+    var y = +m[1], mo = +m[2], d = +m[3];
+    if (y < 1 || mo < 1 || mo > 12 || d < 1 || d > dim(y, mo)) return { bad: true };
+    return { z: daysFromCivil(y, mo, d) };
+  }
+  function dayWord(days) {
+    if (days === 0n) return 'the same day';
+    if (days === 1n) return 'the next day';
+    if (days === -1n) return 'the day before';
+    return group(babs(days).toString()) + ' days ' + (days > 0n ? 'later' : 'earlier');
+  }
+  function sumText(T) { return (T < 0n ? ' − ' : ' + ') + fmtHM(Q(babs(T))); }
+
+  // ---------- Showing the results ----------
+  var activeRow = null;
+  function render(showErrors) {
+    var c = compute(), mode = c.mode, total = c.total, bad = [];
+    c.rows.forEach(function (r) {
+      var row = r.row, input = inputOf(row), readEl = row.querySelector('.tc-read'), runEl = row.querySelector('.tc-run'), errEl = row.querySelector('.tc-err');
+      if (r.err) {
+        bad.push(r.n);
+        // A line still being typed is not flagged for what is only missing at its end.
+        var show = (showErrors && !(r.err.err === 'missing' && row === activeRow)) || !!errEl.textContent;
+        setText(readEl, '');
+        setText(runEl, '');
+        if (show) { setMsg(errEl, lineMessage(r.err, r.raw), r.err.err === 'clock'); flag(input, true); }
+        return;
+      }
+      setText(errEl, '');
+      flag(input, false);
+      setText(readEl, r.empty ? '' : r.e.reading);
+      setText(runEl, r.empty ? '' : (r.run.d !== 1n ? '≈ ' : '') + fmtMain(r.run, mode));
+    });
+
+    setText($('#tc-total'), fmtMain(total, mode));
+    setText($('#tc-words'), fmtWords(total));
+    setText($('#tc-hms'), fmtHMS(total));
+    var dec = decimal(div(total, Q(3600n)), 4), mins = decimal(div(total, Q(60n)), 4), secs = decimal(total, 4);
+    setText($('#tc-dec'), (dec.approx ? '≈ ' : '') + dec.s);
+    setText($('#tc-min'), (mins.approx ? '≈ ' : '') + mins.s);
+    setText($('#tc-sec'), (secs.approx ? '≈ ' : '') + secs.s);
+    setText($('#tc-explain'), explain(total));
+    setText($('#tc-left'), !bad.length ? '' : bad.length === 1 ? 'Line ' + bad[0] + ' is left out of the total: it cannot be read.'
+      : (bad.length <= 5 ? 'Lines ' + bad.slice(0, -1).join(', ') + ' and ' + bad[bad.length - 1] : group(String(bad.length)) + ' lines') + ' are left out of the total: they cannot be read.');
+
+    var clock = renderClock(total, showErrors);
+    last = { rows: c.rows, total: total, mode: mode, bad: bad, clock: clock, dec: dec, mins: mins, secs: secs };
+    return last;
+  }
+
+  function explain(total) {
+    var hq = div(total, Q(3600n));
+    if (!total.n) return 'Decimal hours = hours + minutes ÷ 60 + seconds ÷ 3,600.';
+    if (total.d !== 1n) {
+      return 'The total is ' + expand(total, 6) + ' seconds, not a whole number, so the times above are rounded to the nearest second, halves away from zero. ' +
+        'In hours: ' + expand(total, 6) + ' ÷ 3,600 = ' + expand(hq, 6) + '.';
+    }
+    var p = parts(total), sum = p.th.toString() + (p.m ? ' + ' + p.m + ' ÷ 60' : '') + (p.s ? ' + ' + p.s + ' ÷ 3,600' : '');
+    if (!p.m && !p.s) return fmtHMS(total) + ' is exactly ' + decimal(hq, 4).s + (p.th === 1n ? ' hour.' : ' hours.');
+    if (p.neg) sum = '−(' + sum + ')';
+    var d = decimal(hq, 4);
+    return fmtHMS(total) + ' = ' + sum + ' = ' + expand(hq, 6) + ' hours' + (d.approx ? ', shown rounded to ' + d.s + '.' : '.');
+  }
+
+  function renderClock(total, showErrors) {
+    var box = $('#tc-clock-box'), startMsg = $('#tc-start-msg'), dateMsg = $('#tc-date-msg'), r = clockResult(total);
+    var startBad = !!(r && r.err === 'start'), dateBad = !!(r && r.err === 'date');
+    if (startBad && (showErrors || startMsg.textContent)) {
+      setText(startMsg, 'The start time ' + quote(startIn.value) + ' is not a time of day. Try 9:30, 9:30 pm or 21:30.');
+      flag(startIn, true);
+    } else if (!startBad) { setText(startMsg, ''); flag(startIn, false); }
+    if (dateBad && (showErrors || dateMsg.textContent)) {
+      setText(dateMsg, 'Enter a whole date between the years 1 and 9999, or clear the date.');
+      flag(dateIn, true);
+    } else if (!dateBad) { setText(dateMsg, ''); flag(dateIn, false); }
+    secondWrap.hidden = !(r && r.dated && r.fw.both);
+    if (!r || r.err === 'start' || r.err === 'date') { box.hidden = true; return null; }
+    box.hidden = false;
+    var note = $('#tc-clock-note');
+    if (r.err === 'range') {
+      setText($('#tc-clock'), '–');
+      setText($('#tc-clock-day'), '');
+      setText($('#tc-clock-work'), 'The end falls outside the years 1 to 9999, which is as far as the dates go.');
+      setText(note, '');
+      return { text: '' };
+    }
+    var startText = r.start === 86400 ? '24:00' : fmtClock(r.start), out = {};
+    if (!r.dated) {
+      var endText = fmtClock(r.tod), dw = dayWord(r.days);
+      setText($('#tc-clock'), endText);
+      setText($('#tc-clock-day'), dw);
+      out.work = startText + sumText(r.T) + ' = ' + endText + ', ' + dw;
+      setText($('#tc-clock-work'), out.work);
+      setText(note, r.rounded ? 'The total is rounded to the nearest second for the clock time.' : '');
+      out.short = endText + ', ' + dw;
+      return out;
+    }
+    var w0 = r.w0, w1 = r.w1, notes = [];
+    var endText2 = fmtClock(w1.sec), endDate = fmtDate(w1.days), changed = w0.off !== w1.off;
+    setText($('#tc-clock'), endText2);
+    setText($('#tc-clock-day'), endDate + (changed || r.fw.both || r.fw.skipped ? ', ' + fmtOff(w1.off) : ''));
+    var from = fmtDate(r.z, true) + ', ' + (r.fromMidnight ? fmtClock(0) : fmtClock(r.sec)) + (changed ? ' ' + fmtOff(w0.off) : '');
+    out.work = from + sumText(r.T) + ' = ' + fmtDate(w1.days, true) + ', ' + endText2 + (changed ? ' ' + fmtOff(w1.off) : '');
+    setText($('#tc-clock-work'), out.work);
+    out.short = endText2 + ', ' + endDate;
+    var named = false;
+    function inZone(lead) { // "in your time zone (Europe/London)" the first time, "in your time zone" after that
+      var t = lead + (ZONE && !named ? ' (' + ZONE + ')' : '');
+      named = true;
+      return t;
+    }
+    if (r.fromMidnight) notes.push('With no start time, the time runs from ' + fmtClock(0) + ' on ' + fmtDate(r.z) + '.');
+    if (r.fw.skipped) {
+      var jump = r.fw.after - r.fw.before;
+      notes.push(fmtClock(r.sec) + ' does not exist on ' + fmtDate(r.z) + ' ' + inZone('in your time zone') + ': the clocks go forward ' + fmtAmount(jump) +
+        ' then. It is read as ' + fmtClock(w0.sec) + ' ' + fmtOff(w0.off) + ', the moment it would have been without the change.');
+    }
+    if (r.fw.both) {
+      var offs = r.fw.both.map(function (t) { return fmtOff(offAt(t)); });
+      notes.push(fmtClock(r.sec) + ' happens twice on ' + fmtDate(r.z) + ' ' + inZone('in your time zone') + ', because the clocks go back. This uses the ' +
+        (r.second ? 'second, ' + offs[1] : 'first, ' + offs[0]) + '.');
+      setText($('#tc-second-text'), 'Use the second ' + fmtClock(r.sec) + ' (' + offs[1] + '), after the clocks go back');
+    }
+    var list = r.changes;
+    if (list && list.length) {
+      var said = list.slice(0, 3).map(function (ch) {
+        var before = Math.floor((ch.t + ch.from * 1000) / 1000), bd = Math.floor(before / 86400);
+        return 'the clocks go ' + (ch.to > ch.from ? 'forward ' : 'back ') + fmtAmount(ch.to - ch.from) + ' at ' + fmtClock(before - bd * 86400) + ' on ' + fmtDate(bd);
+      });
+      var more = list.length > 3 ? ', and ' + (list.length - 3) + ' more times after that' : '';
+      notes.push(inZone('In your time zone') + ' ' + said.join('; ') + more + '.');
+    } else if (!list && changed) {
+      notes.push(inZone('Your time zone') + ' is on ' + fmtOff(w1.off) + ' at the end and ' + fmtOff(w0.off) + ' at the start.');
+    }
+    // The comparison with the clock face is made when the clocks change during the span; a start
+    // time that does not exist is explained above.
+    if (r.shift && ((list && list.length) || (!list && changed))) {
+      var nd = r.naive.days, ns = r.naive.sec, naiveText = fmtClock(ns) + (nd !== w1.days ? ' on ' + fmtDate(nd) : '');
+      notes.push('The answer counts elapsed time: ' + fmtWords(Q(babs(r.T))) + ' of real time. By the clock face alone, ' + fmtClock(r.sec) +
+        sumText(r.T) + ' would be ' + naiveText + ', ' + fmtAmount(r.shift) + (r.shift > 0 ? ' earlier.' : ' later.'));
+    }
+    if (r.rounded) notes.push('The total is rounded to the nearest second for the clock time.');
+    setText(note, notes.join(' '));
+    return out;
+  }
+
+  // ---------- Copying ----------
+  function copyValue(kind) {
+    var L = render(true), t = L.total;
+    if (kind === 'main') return fmtMain(t, L.mode);
+    if (kind === 'words') return fmtWords(t);
+    if (kind === 'hms') return fmtHMS(t);
+    if (kind === 'dec') return L.dec.s.replace(/,/g, '');
+    if (kind === 'min') return L.mins.s.replace(/,/g, '');
+    if (kind === 'sec') return L.secs.s.replace(/,/g, '');
+    if (kind === 'clock') return L.clock ? L.clock.work || '' : '';
+    return '';
+  }
+  function tapeText() {
+    var L = render(true), out = [];
+    var start = parseClock(startIn.value), date = readDate();
+    if (typeof start === 'number' && !Number.isNaN(start)) out.push('Start: ' + (date && !date.bad ? fmtDate(date.z) + ', ' : '') + fmtClock(start % 86400));
+    L.rows.forEach(function (r) {
+      if (r.empty) return;
+      var line = OP_SHOW.get(r.op) + ' ' + r.raw.trim();
+      if (r.err) out.push(line + '  (left out: ' + lineMessage(r.err, r.raw) + ')');
+      else out.push(line + '  (' + r.e.reading + ')  = ' + fmtMain(r.run, L.mode));
+    });
+    var t = L.total;
+    out.push('Total: ' + fmtMain(t, L.mode) + ' = ' + fmtWords(t) + ' = ' + L.dec.s + ' hours = ' + L.mins.s + ' minutes = ' + L.secs.s + ' seconds' +
+      (L.dec.approx || L.mins.approx || L.secs.approx ? ' (decimals rounded)' : ''));
+    if (L.clock && L.clock.work) out.push('Clock time: ' + L.clock.work);
+    return ascii(out.join('\n'));
+  }
+  $('.tc-results').addEventListener('click', function (e) {
+    var btn = e.target.closest('[data-tc-copy]');
+    if (!btn) return;
+    TT.copy(ascii(copyValue(btn.getAttribute('data-tc-copy'))), btn);
+  });
+  $('#tc-copy-tape').addEventListener('click', function () { TT.copy(tapeText(), $('#tc-copy-tape')); });
+  $('#tc-copy-link').addEventListener('click', function () {
+    render(true);
+    writeHash();
+    // Only a tape of very long lines in other scripts can outgrow a link: say what it leaves out.
+    if (hashDropped) {
+      var kept = lines().length - hashDropped;
+      showNotice('The link holds the first ' + group(String(kept)) + (kept === 1 ? ' line' : ' lines') + ' of the tape: the last ' +
+        group(String(hashDropped)) + (hashDropped === 1 ? ' does' : ' do') + ' not fit in a link.', null);
+    }
+    TT.copy(location.href, $('#tc-copy-link'));
+  });
+
+  // ---------- The page address keeps the tape ----------
+  var lastHash = null, hashDropped = 0;
+  function enc(s) { return encodeURIComponent(s).replace(/%3A/g, ':').replace(/%2C/g, ','); }
+  function hashFor() {
+    var h = 'f=' + fmtSel.value + '&r=' + readSel.value, used = h.length;
+    var start = cut(startIn.value, MAX_CLOCK).trim(), date = dateIn.value;
+    if (start) h += '&s=' + enc(start);
+    if (/^\d{4}-\d{2}-\d{2}$/.test(date)) h += '&d=' + date;
+    if (secondBox.checked && !secondWrap.hidden) h += '&2=1';
+    hashDropped = 0;
+    lines().forEach(function (row) {
+      // Once a line does not fit, the rest are left out too, so that the link holds the first lines in order.
+      if (hashDropped) { hashDropped++; return; }
+      var item = '&l=' + opOf(row).value + enc(inputOf(row).value);
+      if (h.length + item.length > MAX_HASH) { hashDropped++; return; }
+      h += item;
+    });
+    return h;
+  }
+  function writeHash() {
+    var h = hashFor();
+    if (h === lastHash) return;
+    lastHash = h;
+    try { history.replaceState(null, '', location.pathname + location.search + '#' + h); } catch (e) { /* a sandboxed page */ }
+  }
+  // Written after a pause in typing, and at once when the page is left, so that a reload keeps the last keystrokes.
+  var hashPending = false, writeHashLater = TT.debounce(function () { if (hashPending) { hashPending = false; writeHash(); } }, 400);
+  function writeHashSoon() { hashPending = true; writeHashLater(); }
+  window.addEventListener('pagehide', function () { if (hashPending) { hashPending = false; writeHash(); } });
+  function readHash() {
+    var raw = location.hash.slice(1);
+    if (!raw || raw === lastHash) return false;
+    var tooLong = raw.length > MAX_HASH_READ;
+    if (tooLong) raw = raw.slice(0, MAX_HASH_READ);
+    var items = [], bad = 0, extra = 0, start = '', date = '', fmt = null, mode = null, second = false;
+    raw.split('&').forEach(function (kv) {
+      var i = kv.indexOf('='), k = i === -1 ? kv : kv.slice(0, i), v = i === -1 ? '' : kv.slice(i + 1), d;
+      try { d = decodeURIComponent(v); } catch (e) { bad++; return; }
+      if (k === 'l') {
+        if (items.length >= MAX_LINES) { extra++; return; }
+        var op = OPS.indexOf(d.charAt(0)) !== -1 ? d.charAt(0) : '+';
+        items.push([op, cut(OPS.indexOf(d.charAt(0)) !== -1 ? d.slice(1) : d, MAX_LINE)]);
+      } else if (k === 's') start = cut(d, MAX_CLOCK);
+      else if (k === 'd') date = /^\d{4}-\d{2}-\d{2}$/.test(d) ? d : '';
+      else if (k === 'f') fmt = d === '12' || d === '24' ? d : null;
+      else if (k === 'r') mode = d === 'hm' || d === 'ms' ? d : null;
+      else if (k === '2') second = d === '1';
+    });
+    if (!items.length && !start && !date) return false;
+    setLines(items);
+    startIn.value = start;
+    dateIn.value = date;
+    if (fmt) fmtSel.value = fmt;
+    if (mode) readSel.value = mode;
+    secondBox.checked = second;
+    var notes = [];
+    if (extra) notes.push('The link holds more lines than the tape takes (' + group(String(MAX_LINES)) + '), so the last ' + group(String(extra)) + ' were left out.');
+    if (bad) notes.push(bad + (bad === 1 ? ' part of the link could not be read and was' : ' parts of the link could not be read and were') + ' left out.');
+    if (tooLong) notes.push('The link was cut short at ' + group(String(MAX_HASH_READ)) + ' characters.');
+    showNotice(notes.length ? notes.join(' ') : '', null);
+    lastHash = location.hash.slice(1);
+    return true;
+  }
+
+  // ---------- Pasting a column ----------
+  function showNotice(text, items) {
+    noticeEl.textContent = '';
+    if (!text) return;
+    noticeEl.appendChild(document.createTextNode(text));
+    if (items && items.length) {
+      var ul = document.createElement('ul');
+      items.forEach(function (t) { var li = document.createElement('li'); li.textContent = t; ul.appendChild(li); });
+      noticeEl.appendChild(ul);
+    }
+  }
+  // One cell of a pasted column: { op, text }, { empty } or { why }. A cell holds one time with an
+  // optional sign: dates such as 2026-11-02 or 11/02/2026 are not read as sums or divisions.
+  function readCell(cell, mode) {
+    var p = parse(cell, mode);
+    if (p.empty) return { empty: true };
+    if (p.err) {
+      if (/^#+$/.test(cell)) return { why: 'the spreadsheet shows #### when a column is too narrow or a time is negative' };
+      return { why: p.err === 'clock' ? 'a clock time, not a length of time' : 'not a time' };
+    }
+    if (p.terms.length !== 1 || p.terms[0].nf !== 1 || p.lead === '*' || p.lead === '/') return { why: 'not a single time' };
+    return { op: p.lead === '-' ? '-' : '+', text: p.lead ? cell.replace(LEAD, '') : cell };
+  }
+  function cleanCell(c) { return cut(String(c == null ? '' : c), 200).trim().replace(/^"(.*)"$/, '$1').trim(); }
+  function pasteInto(input, text) {
+    var row = input.closest('.tc-line'), mode = readSel.value, tooLong = text.length > MAX_PASTE;
+    if (tooLong) text = text.slice(0, MAX_PASTE);
+    var rows = text.split(/\r\n|\r|\n/);
+    if (rows.length > 1 && rows[rows.length - 1] === '') rows.pop();
+    var cells = rows.map(function (r) { return r.split('\t', 50).map(cleanCell); });
+    var width = cells.reduce(function (w, c) { return Math.max(w, c.length); }, 0), col = 0;
+    if (width > 1) {
+      // The column with the most times; on a tie the rightmost, where hours usually are.
+      var best = -1;
+      for (var k = 0; k < width; k++) {
+        var score = 0;
+        for (var r = 0; r < cells.length && r < 2000; r++) if (readCell(cells[r][k] || '', mode).op) score++;
+        if (score >= best) { best = score; col = k; }
+      }
+    }
+    var replaceHere = !input.value.trim() || (input.selectionStart === 0 && input.selectionEnd === input.value.length);
+    var room = MAX_LINES - lines().length + (replaceHere ? 1 : 0), adds = [], skipped = [], left = 0, seenValue = false;
+    cells.forEach(function (c, i) {
+      var cell = c[col] || '';
+      if (!cell) return;
+      // Once the tape is full the rest is only counted, not read.
+      if (adds.length >= room) { left++; return; }
+      var rc = readCell(cell, mode);
+      if (rc.empty) return;
+      if (rc.why) {
+        skipped.push('Line ' + (i + 1) + ', ' + quote(cell) + ': ' + (!seenValue && !/\d/.test(cell) ? 'a heading, not a time' : rc.why));
+        return;
+      }
+      if (c.some(function (x) { return /\b(?:sub)?totals?\b|\bsum\b/i.test(x) && !/\d/.test(x); })) {
+        skipped.push('Line ' + (i + 1) + ', ' + quote(cell) + ': a total row, left out so that it is not counted twice');
+        return;
+      }
+      seenValue = true;
+      adds.push(rc);
+    });
+    var added = adds.length, at = row;
+    if (added) {
+      if (replaceHere) {
+        var first = adds.shift();
+        opOf(row).value = first.op;
+        input.value = cut(first.text, MAX_LINE);
+      }
+      var frag = document.createDocumentFragment(), made = [];
+      adds.forEach(function (a) { var el = makeLine(a.op, a.text); made.push(el); frag.appendChild(el); });
+      row.parentNode.insertBefore(frag, row.nextSibling);
+      if (made.length) at = made[made.length - 1];
+      renumber();
+    }
+    var msg = [];
+    msg.push(added ? 'Added ' + group(String(added)) + (added === 1 ? ' line' : ' lines') + ' from the paste' +
+      (width > 1 ? ', from column ' + (col + 1) + ' of ' + width : '') + '.' : 'Nothing in the paste could be read as a time.');
+    if (left) msg.push('The tape holds ' + group(String(MAX_LINES)) + ' lines, so the last ' + group(String(left)) + (left === 1 ? ' line of the paste was' : ' lines of the paste were') + ' left out.');
+    if (tooLong) msg.push('The paste was cut short at ' + group(String(MAX_PASTE)) + ' characters.');
+    if (skipped.length) msg.push('Skipped ' + group(String(skipped.length)) + (skipped.length === 1 ? ' line:' : ' lines:'));
+    var shown = skipped.slice(0, 8);
+    if (skipped.length > 8) shown.push('and ' + group(String(skipped.length - 8)) + ' more');
+    showNotice(msg.join(' '), shown);
+    var L = render(false);
+    focusEnd(inputOf(at));
+    writeHashSoon();
+    say((added ? 'Added ' + added + (added === 1 ? ' line' : ' lines') : 'Nothing added') +
+      (skipped.length ? ', ' + skipped.length + ' skipped' : '') + '. Total ' + fmtWords(L.total) + '.');
+  }
+
+  // ---------- Announcements ----------
+  function say(t) { if (statusEl.textContent !== t) statusEl.textContent = t; }
+  function summary() {
+    if (!last) return '';
+    var t = 'Total ' + fmtWords(last.total);
+    if (last.clock && last.clock.short) t += '. Clock time ' + last.clock.short;
+    if (last.bad.length) t += '. ' + (last.bad.length === 1 ? '1 line cannot' : last.bad.length + ' lines cannot') + ' be read';
+    return t + '.';
+  }
+  var announce = TT.debounce(function () { say(summary()); }, 1200);
+
+  // A message that appears while a mouse button or finger is down moves the page under the
+  // pointer, and the click on the button below is lost: wait until it is released.
+  var pointerIsDown = false, pendingFn = null;
+  document.addEventListener('pointerdown', function () { pointerIsDown = true; }, true);
+  ['pointerup', 'pointercancel'].forEach(function (type) {
+    document.addEventListener(type, function () {
+      pointerIsDown = false;
+      if (pendingFn) { var fn = pendingFn; pendingFn = null; setTimeout(fn, 0); }
+    }, true);
+  });
+  function afterPointer(fn) { if (pointerIsDown) pendingFn = fn; else fn(); }
+  var showErrorsLater = TT.debounce(function () { afterPointer(function () { render(true); }); }, 900);
+  function changed(showErrors) {
+    render(showErrors);
+    writeHashSoon();
+    if (!showErrors) showErrorsLater();
+    announce();
+  }
+
+  // ---------- Editing the tape ----------
+  function focusEnd(input) {
+    input.focus();
+    try { input.setSelectionRange(input.value.length, input.value.length); } catch (e) { /* not a text field */ }
+  }
+  // A sign typed at the start of a line moves into the line's sign list once the line is left.
+  var LEAD = /^\s*(?:[-+*\/\u00D7\u00F7\u2212\u2010-\u2014\u2715\u2716\u22C5\u2215\uFF0B\uFF0D\uFF0A\uFF0F]|x(?=\s*[\d.,\u0660-\u0669\u06F0-\u06F9\u0966-\u096F\u09E6-\u09EF\uFF10-\uFF19]))\s*/i;
+  function tidyLine(row) {
+    var input = inputOf(row), p = parse(input.value, readSel.value);
+    if (p.err || !p.lead || (p.terms && p.terms.length !== 1)) return;
+    var m = LEAD.exec(input.value);
+    if (!m) return;
+    opOf(row).value = p.lead;
+    input.value = input.value.slice(m[0].length);
+  }
+  function insertAfter(row, op, text) {
+    if (lines().length >= MAX_LINES) return null;
+    var el = makeLine(op || '+', text || '');
+    row.parentNode.insertBefore(el, row.nextSibling);
+    renumber();
+    return el;
+  }
+  function removeLine(row, focusPrev) {
+    var list = lines(), i = list.indexOf(row);
+    if (list.length === 1) {
+      inputOf(row).value = '';
+      opOf(row).value = '+';
+      setText(row.querySelector('.tc-err'), '');
+      changed(false);
+      inputOf(row).focus();
+      return;
+    }
+    row.remove();
+    renumber();
+    var after = lines(), j = focusPrev ? Math.max(0, i - 1) : Math.min(i, after.length - 1);
+    changed(false);
+    if (focusPrev) focusEnd(inputOf(after[j]));
+    else after[j].querySelector('.tc-del').focus();
+  }
+
+  linesEl.addEventListener('input', function (e) {
+    var input = e.target.closest && e.target.closest('.tc-in');
+    if (input) {
+      // A sign typed into an empty line sets the line's sign straight away, as on a calculator.
+      var m = /^\s*([-+*\/xX\u00D7\u00F7\u2212\u2013])\s*$/.exec(input.value);
+      if (m) {
+        var op = parse(m[1], 'hm').lead || '+', row = input.closest('.tc-line');
+        opOf(row).value = op;
+        input.value = '';
+        say(OP_NAMES.get(op) + ', line ' + (lines().indexOf(row) + 1));
+      }
+    }
+    changed(false);
+  });
+  linesEl.addEventListener('change', function (e) {
+    if (e.target.matches('.tc-in')) tidyLine(e.target.closest('.tc-line'));
+    changed(false);
+  });
+  // The line whose time is being typed: what is only missing at its end is not flagged yet.
+  function typingIn(el) { return el && el.matches && el.matches('.tc-in') ? el.closest('.tc-line') : null; }
+  linesEl.addEventListener('focusin', function (e) { activeRow = typingIn(e.target); });
+  linesEl.addEventListener('focusout', function (e) {
+    activeRow = typingIn(e.relatedTarget);
+    if (pointerIsDown) afterPointer(function () { activeRow = typingIn(document.activeElement); render(true); writeHashSoon(); });
+    else { render(true); writeHashSoon(); }
+  });
+  linesEl.addEventListener('keydown', function (e) {
+    var input = e.target.closest && e.target.closest('.tc-in');
+    if (!input || e.isComposing || e.altKey || e.ctrlKey || e.metaKey) return;
+    var row = input.closest('.tc-line'), list = lines(), i = list.indexOf(row);
+    if (e.key === 'Enter') {
+      e.preventDefault();
+      tidyLine(row);
+      if (!input.value.trim()) { changed(true); return; }
+      var next = list[i + 1];
+      if (!(next && !inputOf(next).value.trim())) next = insertAfter(row);
+      changed(true);
+      if (next) inputOf(next).focus();
+      else say('The tape is full: it holds ' + group(String(MAX_LINES)) + ' lines.');
+    } else if (e.key === 'Backspace' && !input.value && !e.shiftKey) {
+      e.preventDefault();
+      if (opOf(row).value !== '+') { opOf(row).value = '+'; changed(false); say('Add, line ' + (i + 1)); }
+      else if (list.length > 1) removeLine(row, true);
+    } else if ((e.key === 'ArrowUp' || e.key === 'ArrowDown') && !e.shiftKey) {
+      var to = list[i + (e.key === 'ArrowUp' ? -1 : 1)];
+      if (!to) return;
+      e.preventDefault();
+      tidyLine(row);
+      focusEnd(inputOf(to));
+      writeHashSoon();
+    }
+  });
+  linesEl.addEventListener('click', function (e) {
+    var btn = e.target.closest('.tc-del');
+    // The second click of a double click lands on the next line's button, which has moved up.
+    if (!btn || e.detail > 1) return;
+    removeLine(btn.closest('.tc-line'), false);
+  });
+  linesEl.addEventListener('paste', function (e) {
+    var input = e.target.closest && e.target.closest('.tc-in'), text = e.clipboardData ? e.clipboardData.getData('text/plain') : '';
+    // A single value is pasted by the browser as usual; a column or a row of cells is split into lines.
+    if (!input || !text || !/[\t\n\r]/.test(text.replace(/[\r\n]+$/, ''))) return;
+    e.preventDefault();
+    pasteInto(input, text);
+  });
+  $('#tc-add').addEventListener('click', function () {
+    var list = lines(), lastRow = list[list.length - 1];
+    // Pressed twice, the button does not stack up empty lines.
+    if (lastRow && !inputOf(lastRow).value.trim()) { inputOf(lastRow).focus(); return; }
+    var el = insertAfter(lastRow);
+    changed(false);
+    if (el) inputOf(el).focus();
+  });
+  $('#tc-clear').addEventListener('click', function () {
+    setLines([]);
+    startIn.value = '';
+    dateIn.value = '';
+    secondBox.checked = false;
+    showNotice('', null);
+    $$('.msg.error').forEach(function (el) { el.textContent = ''; });
+    flag(startIn, false);
+    flag(dateIn, false);
+    changed(false);
+    say('Cleared. Total 0 minutes.');
+    inputOf(lines()[0]).focus();
+  });
+
+  // ---------- Start time, date and settings ----------
+  function tidyStart() {
+    var v = parseClock(startIn.value);
+    if (typeof v === 'number' && !Number.isNaN(v) && v < 86400) startIn.value = fmtClock(v);
+  }
+  startIn.addEventListener('input', function () { changed(false); });
+  startIn.addEventListener('change', function () { tidyStart(); changed(true); });
+  startIn.addEventListener('keydown', function (e) { if (e.key === 'Enter' && !e.isComposing) { tidyStart(); changed(true); say(summary()); } });
+  dateIn.addEventListener('input', function () { changed(true); });
+  dateIn.addEventListener('change', function () { changed(true); });
+  // A half-typed date has no value and fires no event; leaving the field shows that it is incomplete.
+  dateIn.addEventListener('blur', function () { afterPointer(function () { render(true); }); });
+  secondBox.addEventListener('change', function () { changed(true); say(summary()); });
+  fmtSel.addEventListener('change', function () { tidyStart(); changed(true); });
+  readSel.addEventListener('change', function () { changed(true); say(summary()); });
+  $('#tc-now').addEventListener('click', function () {
+    var t = Math.floor(Date.now() / 1000) * 1000, w = wallAt(t), c = civil(w.days), sec = w.sec - w.sec % 60;
+    startIn.value = fmtClock(sec);
+    dateIn.value = String(c.y).padStart(4, '0') + '-' + pad2(c.m) + '-' + pad2(c.d);
+    // In the hour that happens twice when the clocks go back, now may be the second one.
+    var fw = fromWall(w.days, sec);
+    secondBox.checked = !!(fw.both && fw.both[1] === t - (w.sec % 60) * 1000);
+    changed(true);
+    say(summary());
+  });
+
+  // ---------- Start ----------
+  setText($('#tc-zone'), ZONE || 'your device’s');
+  try {
+    var hc = new Intl.DateTimeFormat(undefined, { hour: 'numeric' }).resolvedOptions().hourCycle;
+    fmtSel.value = hc === 'h23' || hc === 'h24' ? '24' : '12';
+  } catch (e) { fmtSel.value = '12'; }
+  startIn.placeholder = is12() ? 'e.g. 11:30 PM' : 'e.g. 23:30';
+  fmtSel.addEventListener('change', function () { startIn.placeholder = is12() ? 'e.g. 11:30 PM' : 'e.g. 23:30'; });
+  // A link shows what its sender saw, messages included; the example starts without any.
+  var fromLink = readHash();
+  if (!fromLink) setLines([['+', '1:45'], ['+', '2h 30m'], ['+', '1.5 h'], ['-', '15 min']]);
+  render(fromLink);
+  window.addEventListener('hashchange', function () { if (readHash()) render(true); });
+  // After Back or Forward the browser may show the page as it was, or restore field values once
+  // this script has run: work everything out again from what is on screen.
+  window.addEventListener('pageshow', function (e) { if (e.persisted) render(false); });
+  window.addEventListener('load', function () { render(false); });
+})();
+{% endraw %}
+</script>

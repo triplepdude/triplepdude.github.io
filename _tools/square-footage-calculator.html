@@ -1,0 +1,1309 @@
+---
+title: "Square Footage Calculator: Rooms and Shapes"
+description: Add up the square footage of rooms and shapes in feet and inches or metres, subtract islands, and price flooring with waste. Runs in your browser.
+category: Calculators
+keywords: [square footage calculator, square feet calculator, sq ft calculator, area calculator, calculate square feet, square footage of a room, flooring calculator, square meter calculator, how to calculate square footage]
+howto: |
+  ## How to calculate square footage
+
+  Multiply the length by the width, both in feet. A room 15 ft 6 in by 12 ft
+  is 15.5 × 12 = 186 sq ft: turn inches into part of a foot by dividing by 12
+  first, so 6 in is 0.5 ft, not 0.6. The calculator does this for every size
+  you type, fractions such as 6½ in included, and shows under each box how it
+  read anything that is not a plain number.
+
+  A room that is not a rectangle is a sum of simpler shapes. Measure an
+  L-shaped room as two rectangles that do not overlap, add an angled bay
+  window as a trapezoid or a round one as a semicircle, and enter anything
+  you will not cover, such as a kitchen island, a hearth or a stair
+  opening, as an area counted as **Subtracted**.
+  The example above does this: 186 + 147 − 18 = 315 sq ft.
+
+  | Shape | Area |
+  |---|---|
+  | Rectangle | length × width |
+  | Triangle | base × height ÷ 2 |
+  | Trapezoid | (a + b) ÷ 2 × height |
+  | Circle | π × radius² |
+  | Sector or semicircle | π × radius² × angle ÷ 360 |
+  | Round ring | π × (outer diameter² − inner diameter²) ÷ 4 |
+
+  A triangle given by its three sides uses Heron's formula. Every sum is
+  exact until the end: π and square roots are kept as symbols, and only the
+  answer is rounded, halves away from zero.
+
+  ## Square feet, square metres and acres
+
+  | From | To | Multiply by |
+  |---|---|---|
+  | sq ft | m² | 0.09290304 |
+  | m² | sq ft | 10.7639 (rounded) |
+  | sq yd | sq ft | 9 |
+  | acre | sq ft | 43,560 |
+  | hectare | m² | 10,000 |
+
+  The first factor is exact: since 1959, a foot has been exactly 0.3048 m.
+  The US survey foot, 2 parts per million longer, was retired at the start
+  of 2023 (NIST), so an acre is 43,560 international square feet, or
+  exactly 4,046.8564224 m². For a price per square yard, as some carpet is
+  sold, divide square feet by 9.
+
+  ## Flooring: how much to buy
+
+  Order more than the floor area, because boards and tiles are cut at the
+  walls. Makers give their own figures: Bruce asks for 5% extra for its solid
+  hardwood strip (10% laid diagonally), EGGER suggests 10% for laminate (15%
+  for patterned boards), Havwoods 15% for herringbone or chevron in rooms
+  under 100 m², and Artistic Tile 20% for tile laid straight and 25 to 30% on
+  the diagonal. The installation guide of your product comes first.
+
+  Then divide by the coverage printed on the box and round up. For 315 sq ft
+  with 10% waste, 346.5 sq ft ÷ 23.4 sq ft per box is 14.81, so you need 15
+  boxes, which cover 351 sq ft and leave 4.5 sq ft over.
+
+  The [concrete calculator](/concrete-calculator/) turns the same shapes into
+  the volume of a slab or a path, the
+  [percentage calculator](/percentage-calculator/) adds sales tax or takes a
+  discount off the price, and the [invoice generator](/invoice-generator/)
+  bills the job.
+faq:
+  - q: How many square feet is a 12x12 room?
+    a: "144 square feet, because 12 × 12 = 144. That is 16 square yards, or about 13.38 m². A 10 × 12 room is 120 sq ft and a 12 × 15 room is 180 sq ft."
+  - q: How do I convert square inches to square feet?
+    a: "Divide by 144, because a square foot is 12 in × 12 in. A rug of 24 × 36 in is 864 sq in, which is 6 sq ft. To type every size in inches, choose Inches under **Measure in**: the total is still shown in square feet."
+  - q: How is the square footage of a house measured?
+    a: "In the US, appraisers for mortgages sold to Fannie Mae have had to follow ANSI Z765-2021 since April 2022. It measures the house from the outside, to the nearest inch or tenth of a foot, and counts only finished space above ground: ceilings must be at least 7 ft high (under a sloping ceiling, half the room must reach 7 ft and nothing under 5 ft counts), stairs count on the floor they lead down from, openings to the floor below such as a two-storey hall do not, and basements are reported apart. The total is rounded to the nearest square foot, so a listing or a tax record measured another way can differ."
+  - q: Is what I type sent anywhere?
+    a: "No. The page works everything out in your browser, and nothing is uploaded or stored. The list lives only in the page address after the # sign, which your browser does not send when it loads the page, so a bookmark or a link you share brings it back."
+---
+<style>
+.sf-top { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 4px 16px; }
+.sf-top .field { flex: 0 1 220px; margin-bottom: 8px; }
+.sf-top .hint { flex: 1 1 280px; margin: 0 0 12px; }
+.sf h2 { margin: 22px 0 10px; font-size: 1.15rem; }
+.sf h2 .hint { font-size: 14px; }
+.sf-list { display: grid; gap: 12px; margin: 0 0 12px; padding: 0; list-style: none; }
+.sf-area { min-width: 0; padding: 14px 16px 12px; background: var(--surface); border: 1px solid var(--field-border); border-radius: 10px; }
+/* A subtracted area has a dashed edge and says so in words, so colour is never the only sign. */
+.sf-area.sf-minus { border-style: dashed; }
+.sf-area-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 2px 12px; margin-bottom: 10px; }
+.sf-area-h { min-width: 0; margin: 0 !important; font-size: 1.05rem !important; overflow-wrap: anywhere; }
+.sf-area-h:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; border-radius: 4px; }
+.sf-sub { margin: 0; font-weight: 700; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.sf-sub.sf-none { color: var(--muted); font-weight: 400; font-size: 15px; }
+.sf-area-body { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 260px); gap: 4px 20px; align-items: start; }
+.sf .row { margin-bottom: 10px; }
+.sf-meta { align-items: flex-start; }
+.sf-meta .sf-name { flex: 2 1 190px; }
+.sf-meta .sf-shape { flex: 1 1 200px; }
+.sf-meta .sf-op { flex: 1 1 140px; }
+.sf-modes .field { flex: 0 1 220px; }
+.sf-modes .hint { flex: 1 1 200px; align-self: center; }
+.sf-dims { align-items: flex-start; }
+.sf-dims .field { flex: 1 1 104px; }
+.sf-dims input { font-variant-numeric: tabular-nums; }
+.sf-read { display: block; overflow-wrap: anywhere; }
+.sf-read:empty { display: none; }
+.sf-angles { display: flex; flex-wrap: wrap; gap: 8px; margin: -2px 0 10px; }
+.sf-area .msg { margin: 0 0 10px; }
+.sf-fig { margin: 0; }
+.sf-fig svg { display: block; width: 100%; height: auto; overflow: visible; }
+.sf-fig .sf-shape-d { fill: var(--accent-soft); stroke: var(--accent); stroke-width: 2.5; stroke-linejoin: round; fill-rule: evenodd; }
+.sf-minus .sf-fig .sf-shape-d { fill: var(--danger-soft); stroke: var(--danger); stroke-dasharray: 7 5; }
+.sf-fig .sf-guide { fill: none; stroke: var(--muted); stroke-width: 1.5; stroke-dasharray: 4 4; }
+.sf-fig .sf-dim { fill: none; stroke: var(--text); stroke-width: 1.5; }
+.sf-fig .sf-lab { fill: var(--text); font: 600 13px system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; paint-order: stroke; stroke: var(--surface); stroke-width: 4px; stroke-linejoin: round; }
+.sf-fig .sf-tag { fill: var(--muted); font: 700 15px system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+.sf-formula { margin: 4px 0 0; color: var(--muted); font-size: 14px; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.sf-tools { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+.sf-tools .btn[aria-disabled="true"] { opacity: 0.45; cursor: default; }
+.sf-undo { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin: 0 0 12px; padding: 8px 12px; background: var(--surface-2); border-radius: 8px; font-size: 15px; }
+.sf-total { margin-top: 8px; padding-top: 4px; border-top: 1px solid var(--border); }
+.sf-total .result-big { margin-bottom: 4px; font-variant-numeric: tabular-nums; }
+.sf-work { margin: 0 0 12px; color: var(--muted); font-size: 14px; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.sf .stats { grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); margin-bottom: 8px; }
+.sf .stat b { font-variant-numeric: tabular-nums; }
+.sf-note { margin: 0 0 12px; }
+.sf-cost { margin-top: 8px; padding-top: 4px; border-top: 1px solid var(--border); }
+.sf-cost .row > .field { flex: 0 1 230px; }
+.sf-cost .row > .sf-unit-f { flex: 0 1 170px; }
+.sf-presets { display: flex; flex-wrap: wrap; gap: 8px; }
+.sf-presets .btn[aria-pressed="true"] { background: var(--accent-soft); border-color: var(--accent); }
+.sf-tips { margin: 0 0 14px; padding-left: 1.2em; color: var(--muted); font-size: 14px; }
+.sf-tips li { margin: 2px 0; }
+.sf-out { margin: 0 0 14px; padding: 0; list-style: none; }
+.sf-out li { margin: 0 0 6px; overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
+.sf-out li b { font-size: 1.1rem; }
+.sf-out .sf-w { display: block; color: var(--muted); font-size: 14px; }
+.sf-cant { margin: 4px 0 0; }
+@media (max-width: 700px) {
+  .sf-area-body { grid-template-columns: minmax(0, 1fr); }
+  .sf-fig { max-width: 290px; }
+}
+@media (max-width: 420px) {
+  .sf-area { padding: 12px 12px 10px; }
+}
+</style>
+
+<div class="sf" id="sf">
+  <div class="sf-top">
+    <div class="field">
+      <label for="sf-unit">Measure in</label>
+      <select id="sf-unit" autocomplete="off" aria-describedby="sf-unit-hint">
+        <option value="ft" selected>Feet and inches</option>
+        <option value="in">Inches</option>
+        <option value="yd">Yards</option>
+        <option value="m">Metres</option>
+        <option value="cm">Centimetres</option>
+        <option value="mm">Millimetres</option>
+      </select>
+    </div>
+    <p class="hint" id="sf-unit-hint">Type 12' 6", 12 ft 6 1/2 in, 12.5 or 6½". A number on its own is in feet.</p>
+  </div>
+  <p class="msg ok" id="sf-convert-note" role="status"></p>
+
+  <h2 id="sf-areas-h">Areas</h2>
+  <ol class="sf-list" id="sf-list" aria-labelledby="sf-areas-h"></ol>
+  <div class="sf-undo" id="sf-undo" hidden><span id="sf-undo-text"></span><button class="btn secondary small" type="button" id="sf-undo-btn">Undo</button></div>
+  <div class="actions">
+    <button class="btn" type="button" id="sf-add">Add an area</button>
+    <button class="btn secondary" type="button" id="sf-clear">Start a new list</button>
+  </div>
+  <p class="hint" id="sf-max" hidden>That is the most this page takes: 50 areas.</p>
+
+  <section class="sf-total" aria-labelledby="sf-total-h">
+    <h2 id="sf-total-h">Total area</h2>
+    <p class="result-big" id="sf-big">–</p>
+    <p class="sf-work" id="sf-work"></p>
+    <p class="msg error" id="sf-total-msg"></p>
+    <p class="hint sf-note" id="sf-total-note"></p>
+    <div class="stats" id="sf-stats">
+      <div class="stat"><b id="sf-sqft">–</b><span>square feet</span></div>
+      <div class="stat"><b id="sf-sqm">–</b><span>square metres</span></div>
+      <div class="stat"><b id="sf-sqyd">–</b><span>square yards</span></div>
+      <div class="stat"><b id="sf-acre">–</b><span>acres</span></div>
+      <div class="stat" id="sf-ha-stat" hidden><b id="sf-ha">–</b><span>hectares</span></div>
+    </div>
+    <p class="hint sf-note">Square feet, metres and yards are rounded to 2 decimal places, acres and hectares to 4. The sums are worked out exactly first.</p>
+  </section>
+
+  <section class="sf-cost" aria-labelledby="sf-cost-h">
+    <h2 id="sf-cost-h">Flooring and cost <span class="hint">(optional)</span></h2>
+    <div class="row">
+      <div class="field"><label for="sf-waste">Waste allowance (%)</label><input type="text" id="sf-waste" inputmode="decimal" autocomplete="off" maxlength="20" value="10" aria-describedby="sf-waste-read sf-cost-msg"><span class="hint sf-read" id="sf-waste-read"></span></div>
+      <div class="sf-presets" role="group" aria-label="Waste allowance presets">
+        <button class="btn secondary small" type="button" data-w="0">0%</button>
+        <button class="btn secondary small" type="button" data-w="5">5%</button>
+        <button class="btn secondary small" type="button" data-w="10">10%</button>
+        <button class="btn secondary small" type="button" data-w="15">15%</button>
+        <button class="btn secondary small" type="button" data-w="20">20%</button>
+      </div>
+    </div>
+    <ul class="sf-tips" id="sf-tips">
+      <li>5–10%: boards laid straight. Bruce hardwood asks for 5%, EGGER laminate for 10%.</li>
+      <li>10–15%: laid diagonally (Bruce: 10%), or patterned boards (EGGER: 15%).</li>
+      <li>15% or more: herringbone or chevron (Havwoods: 15% in rooms under 100 m²), and tile, for which Artistic Tile asks 20% straight and 25–30% diagonal.</li>
+      <li>Your product's installation guide comes first.</li>
+    </ul>
+    <div class="row">
+      <div class="field"><label for="sf-cov">Coverage per box</label><input type="text" id="sf-cov" inputmode="decimal" autocomplete="off" maxlength="20" placeholder="e.g. 23.4" aria-describedby="sf-cov-read sf-cost-msg"><span class="hint sf-read" id="sf-cov-read"></span></div>
+      <div class="field sf-unit-f"><label for="sf-cov-u">Box coverage unit</label><select id="sf-cov-u" autocomplete="off"><option value="sqft" selected>sq ft</option><option value="sqm">m²</option></select></div>
+    </div>
+    <div class="row">
+      <div class="field"><label for="sf-price">Price</label><input type="text" id="sf-price" inputmode="decimal" autocomplete="off" maxlength="20" placeholder="e.g. 3.49" aria-describedby="sf-price-read sf-cost-msg"><span class="hint sf-read" id="sf-price-read"></span></div>
+      <div class="field sf-unit-f"><label for="sf-price-u">Price per</label><select id="sf-price-u" autocomplete="off"><option value="sqft" selected>sq ft</option><option value="sqm">m²</option><option value="sqyd">sq yd (carpet)</option><option value="box">box</option></select></div>
+    </div>
+    <p class="msg error" id="sf-cost-msg"></p>
+    <ul class="sf-out" id="sf-cost-out"></ul>
+  </section>
+
+  <div class="actions">
+    <button class="btn secondary" type="button" id="sf-copy">Copy summary</button>
+    <button class="btn secondary" type="button" id="sf-csv">Download CSV</button>
+    <button class="btn secondary" type="button" id="sf-link">Copy link</button>
+  </div>
+  <p class="msg ok" id="sf-hash-note" role="status"></p>
+  <p class="hint sf-cant">This page works from the lengths you type. It cannot measure a room from a photo, a floor plan or a map.</p>
+  <p class="visually-hidden" id="sf-status" role="status" aria-live="polite"></p>
+</div>
+
+<script src="{{ '/assets/js/measure.js' | relative_url }}"></script>
+<script>
+{% raw %}
+(function () {
+  'use strict';
+  var M = window.TTMeasure, $ = TT.$, $$ = TT.$$;
+  var MAX_AREAS = 50, NAME_MAX = 60, TEXT_MAX = 60, NUM_MAX = 20, HASH_MAX = 16000;
+  // How "1,234" is read: as the browser's language does, or as the list's link says,
+  // so that a link brings back what its sender saw.
+  var LOCALE_COMMA = (1.5).toLocaleString().indexOf(',') !== -1, decComma = LOCALE_COMMA;
+  var LIMIT = M.fromUnit(M.Q(1000000), 'length', 'ft');
+  var Q = M.Q, ZERO = Q(0), HUNDRED = Q(100);
+  function dict(o) { return Object.assign(Object.create(null), o || {}); }
+
+  // ----- Units of the list -----
+  var UNIT = dict({
+    ft: { name: 'feet and inches', area: 'sqft', mode: 'text', ph: "e.g. 12' 6\"", hint: 'Type 12\' 6", 12 ft 6 1/2 in, 12.5 or 6½". A number on its own is in feet.' },
+    'in': { name: 'inches', area: 'sqin', mode: 'text', ph: 'e.g. 30 1/2', hint: 'A number on its own is in inches: 30, 30.5 or 30 1/2. Feet work too, as in 2\' 6".' },
+    yd: { name: 'yards', area: 'sqyd', mode: 'decimal', ph: 'e.g. 4.5', hint: 'A number on its own is in yards, such as 4.5.' },
+    m: { name: 'metres', area: 'sqm', mode: 'decimal', ph: 'e.g. 3.6', hint: 'A number on its own is in metres, such as 3.6; 360 cm works too.' },
+    cm: { name: 'centimetres', area: 'sqcm', mode: 'decimal', ph: 'e.g. 360', hint: 'A number on its own is in centimetres, such as 360.' },
+    mm: { name: 'millimetres', area: 'sqmm', mode: 'decimal', ph: 'e.g. 3600', hint: 'A number on its own is in millimetres, such as 3600.' }
+  });
+  var METRIC = dict({ m: true, cm: true, mm: true });
+  var SYM = dict({ sqft: 'sq ft', sqin: 'sq in', sqyd: 'sq yd', sqm: 'm²', sqcm: 'cm²', sqmm: 'mm²', acre: 'acres', ha: 'ha' });
+  var WORDS = dict({ sqft: 'square feet', sqm: 'square metres' });
+  // Places used when lengths are converted into a decimal unit: 0.1 mm or better.
+  var CONVERT_PLACES = dict({ yd: 4, m: 4, cm: 2, mm: 1 });
+
+  // ----- Shapes: fields are [key, label] or [key, label, 'deg'] for the angle -----
+  var SHAPES = dict({
+    rect: { name: 'Rectangle', code: 'r', fields: [['l', 'Length'], ['w', 'Width']] },
+    square: { name: 'Square', code: 'q', fields: [['s', 'Side']] },
+    lshape: { name: 'L-shape', code: 'l', fields: [['la', 'Part A length'], ['wa', 'Part A width'], ['lb', 'Part B length'], ['wb', 'Part B width']],
+      hint: 'Split the L into two rectangles that do not overlap, A along the bottom and B standing on its left end.' },
+    circle: { name: 'Circle', code: 'c', modeLabel: 'Measured', modes: [['d', 'Diameter'], ['r', 'Radius']],
+      fields: dict({ d: [['d', 'Diameter']], r: [['r', 'Radius']] }), modeHint: dict({ d: 'The diameter goes right across, through the centre.', r: 'The radius goes from the centre to the edge.' }) },
+    tri: { name: 'Triangle', code: 't', modeLabel: 'Known sizes', modes: [['bh', 'Base and height'], ['abc', 'Three sides']],
+      fields: dict({ bh: [['b', 'Base'], ['h', 'Height']], abc: [['a', 'Side a'], ['b', 'Side b'], ['c', 'Side c']] }),
+      modeHint: dict({ bh: 'The height is measured square to the base, up to the opposite corner.', abc: 'Measure the three edges; the page uses Heron’s formula.' }) },
+    trap: { name: 'Trapezoid', code: 'z', fields: [['a', 'Side a'], ['b', 'Side b'], ['h', 'Height']], hint: 'Sides a and b run parallel, as across an angled bay window; the height is the distance between them.' },
+    ring: { name: 'Ring or border', code: 'g', modeLabel: 'Ring shape', modes: [['round', 'Round'], ['rect', 'Rectangular']],
+      fields: dict({ round: [['od', 'Outer diameter'], ['id', 'Inner diameter']], rect: [['ol', 'Outer length'], ['ow', 'Outer width'], ['il', 'Inner length'], ['iw', 'Inner width']] }),
+      modeHint: dict({ round: 'A path round a pond or a tree: outer diameter = inner diameter + 2 × path width.', rect: 'A border round a rug or a pool: the outer rectangle minus the inner one.' }) },
+    sector: { name: 'Semicircle or sector', code: 's', fields: [['r', 'Radius'], ['ang', 'Angle (°)', 'deg']], hint: 'A round bay window: 180° is a semicircle, 90° a quarter circle.' }
+  });
+  var SHAPE_ORDER = ['rect', 'square', 'lshape', 'circle', 'tri', 'trap', 'ring', 'sector'];
+  var BY_CODE = dict();
+  SHAPE_ORDER.forEach(function (k) { BY_CODE[SHAPES[k].code] = k; });
+  function modeOf(a) { var s = SHAPES[a.shape]; return s.modes ? a.mode[a.shape] || s.modes[0][0] : ''; }
+  function fieldsOf(a) {
+    var s = SHAPES[a.shape], m = modeOf(a), list = s.modes ? s.fields[m] : s.fields;
+    return list.map(function (f) { return { key: f[0], label: f[1], deg: f[2] === 'deg' }; });
+  }
+  function slot(a) { var m = modeOf(a); return a.shape + (m ? ':' + m : ''); }
+  function vals(a) { var k = slot(a); return a.vals[k] || (a.vals[k] = dict()); }
+
+  // ----- State -----
+  var unitSel = $('#sf-unit'), listEl = $('#sf-list');
+  var state = { unit: 'ft', areas: [] };
+  var nextId = 1;
+  function newArea(o) {
+    o = o || {};
+    var a = { id: nextId++, name: o.name || '', shape: SHAPES[o.shape] ? o.shape : 'rect', op: o.op === 's' ? 's' : 'a', mode: dict(), vals: dict(), svgKey: '' };
+    if (o.mode && SHAPES[a.shape].modes) a.mode[a.shape] = o.mode;
+    if (o.values) { var v = vals(a); fieldsOf(a).forEach(function (f, i) { v[f.key] = cut(o.values[i] || '', TEXT_MAX); }); }
+    return a;
+  }
+  function cut(s, max) { // at most max characters, never half a surrogate pair
+    s = String(s == null ? '' : s);
+    if (s.length <= max) return s;
+    var out = '';
+    for (var ch of s) { if (out.length + ch.length > max) break; out += ch; }
+    return out;
+  }
+  var EXAMPLE = [
+    { name: 'Living room', shape: 'rect', values: ["15' 6\"", "12'"] },
+    { name: 'Kitchen', shape: 'lshape', values: ["12'", "10'", "6'", "4' 6\""] },
+    { name: 'Kitchen island', shape: 'rect', op: 's', values: ["6'", "3'"] }
+  ];
+
+  // ----- Building an area's controls -----
+  function el(tag, cls, text) { var e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
+  function field(id, label, extra) {
+    var f = el('div', 'field'), l = el('label', null, label);
+    l.htmlFor = id;
+    if (extra) { var v = el('span', 'visually-hidden', extra); l.appendChild(v); }
+    f.appendChild(l);
+    return f;
+  }
+  function select(id, options, value) {
+    var s = el('select');
+    s.id = id; s.autocomplete = 'off';
+    options.forEach(function (o) { var op = el('option', null, o[1]); op.value = o[0]; s.appendChild(op); });
+    s.value = value;
+    return s;
+  }
+  function build(a) {
+    var li = el('li', 'sf-area'), p = 'sf-a' + a.id;
+    li.dataset.id = a.id;
+    var head = el('div', 'sf-area-head');
+    var h = el('h3', 'sf-area-h'); h.id = p + '-h'; h.tabIndex = -1;
+    var sub = el('p', 'sf-sub'); sub.id = p + '-sub';
+    head.appendChild(h); head.appendChild(sub);
+    li.appendChild(head);
+    var body = el('div', 'sf-area-body'), left = el('div', 'sf-fields');
+    var meta = el('div', 'row sf-meta');
+    var ctx = ', area ' + (state.areas.indexOf(a) + 1 || state.areas.length + 1);
+    var fn = field(p + '-name', 'Name', ctx); fn.classList.add('sf-name');
+    var name = el('input'); name.type = 'text'; name.id = p + '-name'; name.maxLength = NAME_MAX; name.autocomplete = 'off'; name.placeholder = 'e.g. Bedroom'; name.value = a.name;
+    fn.appendChild(name);
+    var fs = field(p + '-shape', 'Shape', ctx); fs.classList.add('sf-shape');
+    var shape = select(p + '-shape', SHAPE_ORDER.map(function (k) { return [k, SHAPES[k].name]; }), a.shape);
+    fs.appendChild(shape);
+    var fo = field(p + '-op', 'Count it as', ctx); fo.classList.add('sf-op');
+    var op = select(p + '-op', [['a', 'Added'], ['s', 'Subtracted']], a.op);
+    fo.appendChild(op);
+    meta.appendChild(fn); meta.appendChild(fs); meta.appendChild(fo);
+    left.appendChild(meta);
+    var modes = el('div', 'row sf-modes'), dims = el('div', 'row sf-dims'), angles = el('div', 'sf-angles');
+    angles.setAttribute('role', 'group');
+    var msg = el('p', 'msg error'); msg.id = p + '-msg';
+    left.appendChild(modes); left.appendChild(dims); left.appendChild(angles); left.appendChild(msg);
+    var fig = el('figure', 'sf-fig');
+    var svg = document.createElementNS(SVGNS, 'svg');
+    svg.setAttribute('viewBox', '0 0 300 210'); svg.setAttribute('role', 'img');
+    var cap = el('figcaption', 'sf-formula'); cap.id = p + '-formula';
+    fig.appendChild(svg); fig.appendChild(cap);
+    body.appendChild(left); body.appendChild(fig);
+    li.appendChild(body);
+    var tools = el('div', 'sf-tools');
+    [['up', 'Move up'], ['down', 'Move down'], ['dup', 'Duplicate'], ['del', 'Remove']].forEach(function (b) {
+      var btn = el('button', 'btn secondary small', b[1]); btn.type = 'button'; btn.dataset.act = b[0];
+      tools.appendChild(btn);
+    });
+    li.appendChild(tools);
+    a.el = { li: li, h: h, sub: sub, name: name, shape: shape, op: op, modes: modes, dims: dims, angles: angles, msg: msg, svg: svg, cap: cap, tools: tools };
+    buildDims(a);
+    return li;
+  }
+  // The mode choice and the size boxes of the area's current shape. Rebuilt when
+  // the shape, the mode or the unit of the list changes; what was typed is kept.
+  function buildDims(a) {
+    var e = a.el, s = SHAPES[a.shape], p = 'sf-a' + a.id, u = UNIT[state.unit], v = vals(a);
+    var focused = document.activeElement && e.li.contains(document.activeElement) ? document.activeElement.dataset.f : null;
+    e.modes.textContent = '';
+    e.angles.textContent = '';
+    e.modes.hidden = !s.modes && !s.hint;
+    if (s.modes) {
+      var fm = field(p + '-mode', s.modeLabel, ', area ' + (state.areas.indexOf(a) + 1 || 1)), m = select(p + '-mode', s.modes, modeOf(a));
+      m.classList.add('sf-mode');
+      fm.appendChild(m);
+      e.modes.appendChild(fm);
+      var mh = el('p', 'hint', s.modeHint[modeOf(a)]); mh.id = p + '-mode-hint';
+      m.setAttribute('aria-describedby', mh.id);
+      e.modes.appendChild(mh);
+    } else if (s.hint) {
+      e.modes.appendChild(el('p', 'hint', s.hint));
+    }
+    e.dims.textContent = '';
+    var n = state.areas.indexOf(a) + 1;
+    fieldsOf(a).forEach(function (f) {
+      var id = p + '-' + f.key, box = field(id, f.label, ', area ' + (n || 1));
+      var inp = el('input'); inp.type = 'text'; inp.id = id; inp.dataset.f = f.key; inp.autocomplete = 'off';
+      inp.maxLength = TEXT_MAX; inp.spellcheck = false; inp.setAttribute('autocapitalize', 'off');
+      inp.inputMode = f.deg ? 'decimal' : u.mode;
+      inp.placeholder = f.deg ? 'e.g. 180' : u.ph;
+      inp.value = v[f.key] || '';
+      var read = el('span', 'hint sf-read'); read.id = id + '-read';
+      inp.setAttribute('aria-describedby', read.id + ' ' + e.msg.id);
+      box.appendChild(inp); box.appendChild(read);
+      e.dims.appendChild(box);
+    });
+    if (a.shape === 'sector') {
+      e.angles.setAttribute('aria-label', 'Angle presets');
+      [['180', 'Semicircle'], ['90', 'Quarter circle']].forEach(function (b) {
+        var btn = el('button', 'btn secondary small', b[1] + ' (' + b[0] + '°)'); btn.type = 'button'; btn.dataset.ang = b[0];
+        e.angles.appendChild(btn);
+      });
+    }
+    e.angles.hidden = a.shape !== 'sector';
+    a.svgKey = '';
+    if (focused) { var back = e.dims.querySelector('[data-f="' + focused + '"]'); if (back) back.focus(); }
+  }
+
+  // ----- Reading the boxes -----
+  function opts() { return { unit: state.unit, decimalComma: decComma }; }
+  function parseField(a, f) {
+    var text = vals(a)[f.key] || '';
+    if (f.deg) {
+      var d = M.parseNumber(text, { degrees: true, decimalComma: decComma });
+      if (!d) return { empty: true };
+      if (d.error) return { err: 'Angle: ' + d.message };
+      if (M.sign(d.value) <= 0 || M.cmp(d.value, Q(360)) > 0) return { err: 'The angle must be more than 0° and at most 360°.' };
+      return { q: d.value, r: d };
+    }
+    var r = M.parseLength(text, opts());
+    if (!r) return { empty: true };
+    if (r.error) return { err: f.label + ': ' + r.message };
+    if (M.sign(r.value) <= 0) return { err: f.label + ' must be more than 0.', r: r };
+    if (M.cmp(r.value, LIMIT) > 0) return { err: f.label + ' is over 1,000,000 ft (304.8 km). Check the unit.', r: r };
+    return { q: r.value, r: r };
+  }
+
+  var comma = false; // write decimals with a comma, as the visitor does
+  function num(x, places, keep) { return M.format(x, { places: places, comma: comma, trim: !keep }).text; }
+  function areaIn(x, u) { return M.toUnit(x, 'area', u); }
+  function areaText(x, u) { return num(areaIn(x, u), u === 'acre' || u === 'ha' ? 4 : 2) + ' ' + SYM[u]; }
+  function primary() { return METRIC[state.unit] ? 'sqm' : 'sqft'; }
+  // A length in the unit of the list, as on the sketch and in the summary.
+  function lenText(q) {
+    var u = state.unit;
+    if (u === 'ft' || u === 'in') return M.feetInches(q, { inchesOnly: u === 'in' }).text;
+    return num(M.toUnit(q, 'length', u), CONVERT_PLACES[u]) + ' ' + u;
+  }
+  // How a box was read, when that is not plain: exact where it can be.
+  function readingText(r) {
+    var u = state.unit, q = r.value, t;
+    if (u === 'ft' || u === 'in') {
+      var fi = M.feetInches(q, { inchesOnly: u === 'in' });
+      if (fi.exact) t = fi.text;
+      else {
+        var th = M.round(M.toUnit(q, 'length', 'in'), 3), units = th.units, ft = u === 'ft' ? units / 12000n : 0n;
+        t = (th.exact ? '' : '≈ ') + (ft ? ft + ' ft ' : '') + num(Q(units - ft * 12000n, 1000), 3) + ' in';
+      }
+    } else {
+      var f = M.format(M.toUnit(q, 'length', u), { places: 6, comma: comma, group: !r.ambiguous });
+      t = (f.exact ? '' : '≈ ') + f.text + ' ' + u;
+    }
+    if (r.ambiguous) t += r.comma ? ', with a decimal comma' : ', with a comma between thousands';
+    return 'Read as ' + t;
+  }
+  function obvious(r) {
+    var p = r.parts;
+    return p.length === 1 && p[0].kind === 'int' && p[0].unit === state.unit && !r.grouped && /^\s*[0-9]+\s*(?:'|ft|feet|foot|"|in|inch|inches|yd|yds|yards?|m|cm|mm)?\s*$/i.test(r.text || '');
+  }
+
+  // ----- Working out one area -----
+  function compute(a) {
+    var fs = fieldsOf(a), res = { fields: fs, parsed: dict(), missing: [], bad: dict(), err: '', value: null };
+    fs.forEach(function (f) {
+      var p = parseField(a, f);
+      if (p.r) p.r.text = vals(a)[f.key];
+      res.parsed[f.key] = p;
+      if (p.empty) res.missing.push(f);
+      else if (p.err) { if (!res.err) res.err = p.err; res.bad[f.key] = true; }
+    });
+    if (res.err || res.missing.length) return res;
+    var g = function (k) { return res.parsed[k].q; }, m = modeOf(a), A = M.area, v = null;
+    switch (a.shape) {
+      case 'rect': v = A.rectangle(g('l'), g('w')); break;
+      case 'square': v = A.square(g('s')); break;
+      case 'lshape': v = A.lShape(g('la'), g('wa'), g('lb'), g('wb')); break;
+      case 'circle': v = m === 'r' ? A.circleRadius(g('r')) : A.circle(g('d')); break;
+      case 'tri':
+        if (m === 'bh') v = A.triangle(g('b'), g('h'));
+        else {
+          v = A.triangleSides(g('a'), g('b'), g('c'));
+          if (v === null) {
+            var sides = ['a', 'b', 'c'].sort(function (x, y) { return M.cmp(g(y), g(x)); });
+            res.err = 'These sides make no triangle: the longest, ' + lenText(g(sides[0])) + ', must be shorter than the other two together (' + lenText(M.add(g(sides[1]), g(sides[2]))) + ').';
+            res.bad = dict({ a: true, b: true, c: true });
+          }
+        }
+        break;
+      case 'trap': v = A.trapezoid(g('a'), g('b'), g('h')); break;
+      case 'ring':
+        if (m === 'round') {
+          v = A.ring(g('od'), g('id'));
+          if (v === null) { res.err = 'The inner diameter must be smaller than the outer diameter.'; res.bad = dict({ id: true }); }
+        } else {
+          if (M.cmp(g('il'), g('ol')) > 0) { res.err = 'The inner length cannot be more than the outer length.'; res.bad = dict({ il: true }); }
+          else if (M.cmp(g('iw'), g('ow')) > 0) { res.err = 'The inner width cannot be more than the outer width.'; res.bad = dict({ iw: true }); }
+          else {
+            v = A.border(g('ol'), g('ow'), g('il'), g('iw'));
+            if (v === null) { res.err = 'The inner rectangle is as big as the outer one, so the border has no area.'; res.bad = dict({ il: true, iw: true }); }
+          }
+        }
+        break;
+      case 'sector': v = A.sector(g('r'), g('ang')); break;
+    }
+    if (v !== null && !res.err) res.value = v;
+    return res;
+  }
+
+  // The working, in the unit of the list: "15.5 × 12 = 186 sq ft".
+  function formula(a, res) {
+    var u = state.unit, wu = u === 'ft' ? 'ft' : u, au = UNIT[u].area, approx = false;
+    function n(k) {
+      var f = M.format(M.toUnit(res.parsed[k].q, 'length', wu), { places: 4, comma: comma });
+      if (!f.exact) approx = true;
+      return f.text;
+    }
+    var m = modeOf(a), t;
+    switch (a.shape) {
+      case 'rect': t = n('l') + ' × ' + n('w'); break;
+      case 'square': t = n('s') + ' × ' + n('s'); break;
+      case 'lshape': t = n('la') + ' × ' + n('wa') + ' + ' + n('lb') + ' × ' + n('wb'); break;
+      case 'circle': t = m === 'r' ? 'π × ' + n('r') + '²' : 'π × (' + n('d') + ' ÷ 2)²'; approx = true; break;
+      case 'tri':
+        if (m === 'bh') t = n('b') + ' × ' + n('h') + ' ÷ 2';
+        else {
+          var s = M.div(M.add(M.add(res.parsed.a.q, res.parsed.b.q), res.parsed.c.q), Q(2)), sv = M.format(M.toUnit(s, 'length', wu), { places: 4, comma: comma });
+          if (!sv.exact) approx = true;
+          t = 's = (' + n('a') + ' + ' + n('b') + ' + ' + n('c') + ') ÷ 2 = ' + sv.text + '; √(s(s − a)(s − b)(s − c))';
+          if (!M.isRational(res.value)) approx = true;
+        }
+        break;
+      case 'trap': t = '(' + n('a') + ' + ' + n('b') + ') ÷ 2 × ' + n('h'); break;
+      case 'ring':
+        if (m === 'round') { t = 'π × (' + n('od') + '² − ' + n('id') + '²) ÷ 4'; approx = true; }
+        else t = n('ol') + ' × ' + n('ow') + ' − ' + n('il') + ' × ' + n('iw');
+        break;
+      case 'sector': t = 'π × ' + n('r') + '² × ' + num(res.parsed.ang.q, 4) + ' ÷ 360'; approx = true; break;
+    }
+    var main = M.format(areaIn(res.value, au), { places: 2, comma: comma });
+    if (!main.exact) approx = true;
+    var out = t + (approx ? ' ≈ ' : ' = ') + main.text + ' ' + SYM[au];
+    var pu = primary();
+    if (pu !== au) {
+      var pf = M.format(areaIn(res.value, pu), { places: 2, comma: comma });
+      out += (pf.exact && main.exact ? ' = ' : ' ≈ ') + pf.text + ' ' + SYM[pu];
+    }
+    return out;
+  }
+
+  // ----- The sketch -----
+  var SVGNS = 'http://www.w3.org/2000/svg';
+  function sv(name, attrs, text) {
+    var e = document.createElementNS(SVGNS, name);
+    for (var k in attrs) e.setAttribute(k, attrs[k]);
+    if (text != null) e.textContent = text;
+    return e;
+  }
+  function f2(x) { return Math.round(x * 10) / 10; }
+  // Fits points (in any unit) into the drawing box; a side that would be thinner
+  // than 22 px is drawn thicker, so a sketch stays readable (it is not to scale then).
+  function fitter(pts, box) {
+    var x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+    pts.forEach(function (p) { x0 = Math.min(x0, p[0]); y0 = Math.min(y0, p[1]); x1 = Math.max(x1, p[0]); y1 = Math.max(y1, p[1]); });
+    var w = Math.max(x1 - x0, 1e-9), h = Math.max(y1 - y0, 1e-9);
+    var s = Math.min(box.w / w, box.h / h), sx = s, sy = s;
+    if (w * sx < 22) sx = 22 / w;
+    if (h * sy < 22) sy = 22 / h;
+    var ox = box.x + (box.w - w * sx) / 2, oy = box.y + (box.h - h * sy) / 2;
+    return function (p) { return [f2(ox + (p[0] - x0) * sx), f2(oy + (p[1] - y0) * sy)]; };
+  }
+  function poly(pts) { return pts.map(function (p) { return p[0] + ',' + p[1]; }).join(' '); }
+  function label(x, y, text, o) {
+    o = o || {};
+    var a = { x: f2(x), y: f2(y), 'class': o.tag ? 'sf-tag' : 'sf-lab', 'text-anchor': o.anchor || 'middle', 'dominant-baseline': 'middle' };
+    if (o.rot) a.transform = 'rotate(' + o.rot + ' ' + f2(x) + ' ' + f2(y) + ')';
+    return sv('text', a, text);
+  }
+  var BOX = { x: 52, y: 26, w: 196, h: 150 };
+  // Numbers for drawing: the value when it is known, else a stand-in, and a label.
+  function dimsFor(a, res) {
+    var d = dict();
+    res.fields.forEach(function (f) {
+      var p = res.parsed[f.key], ok = p && p.q && !res.bad[f.key];
+      d[f.key] = { v: ok ? M.toNumber(p.q) : null, t: ok ? (f.deg ? num(p.q, 2) + '°' : lenText(p.q)) : (f.deg ? '?°' : f.label.toLowerCase() + ' ?') };
+    });
+    return d;
+  }
+  function pick(d, k, dflt) { return d[k].v !== null ? d[k].v : dflt; }
+  function drawSketch(a, res) {
+    var d = dimsFor(a, res), m = modeOf(a), out = [], alt;
+    function shape(tag, attrs) { attrs['class'] = 'sf-shape-d'; out.push(sv(tag, attrs)); }
+    var L1, W1, P, f, q;
+    switch (a.shape) {
+      case 'rect': case 'square':
+        L1 = a.shape === 'square' ? pick(d, 's', 1) : pick(d, 'l', 4);
+        W1 = a.shape === 'square' ? L1 : pick(d, 'w', 3);
+        f = fitter([[0, 0], [L1, W1]], BOX);
+        P = [f([0, 0]), f([L1, 0]), f([L1, W1]), f([0, W1])];
+        shape('polygon', { points: poly(P) });
+        var lt = a.shape === 'square' ? d.s.t : d.l.t, wt = a.shape === 'square' ? d.s.t : d.w.t;
+        out.push(label((P[0][0] + P[1][0]) / 2, P[2][1] + 16, lt));
+        out.push(label(P[0][0] - 14, (P[0][1] + P[3][1]) / 2, wt, { rot: -90 }));
+        alt = a.shape === 'square' ? 'Square with sides of ' + d.s.t : 'Rectangle ' + d.l.t + ' long and ' + d.w.t + ' wide';
+        break;
+      case 'lshape':
+        var la = pick(d, 'la', 5), wa = pick(d, 'wa', 2), lb = pick(d, 'lb', 2.5), wb = pick(d, 'wb', 2);
+        f = fitter([[0, 0], [Math.max(la, wb), lb + wa]], BOX);
+        P = [[0, 0], [wb, 0], [wb, lb], [la, lb], [la, lb + wa], [0, lb + wa]].map(f);
+        shape('polygon', { points: poly(P) });
+        var j0 = f([0, lb]), j1 = f([Math.min(la, wb), lb]);
+        out.push(sv('line', { x1: j0[0], y1: j0[1], x2: j1[0], y2: j1[1], 'class': 'sf-guide' }));
+        var pa = f([la / 2, lb + wa / 2]), pb = f([wb / 2, lb / 2]);
+        out.push(label(pa[0], pa[1], 'A', { tag: true }), label(pb[0], pb[1], 'B', { tag: true }));
+        out.push(label((P[5][0] + P[4][0]) / 2, P[4][1] + 16, d.la.t));
+        out.push(label(P[3][0] + 14, (P[3][1] + P[4][1]) / 2, d.wa.t, { rot: -90 }));
+        out.push(label((P[0][0] + P[1][0]) / 2, P[0][1] - 12, d.wb.t));
+        out.push(label(P[0][0] - 14, (P[0][1] + j0[1]) / 2, d.lb.t, { rot: -90 }));
+        alt = 'L-shape: part A ' + d.la.t + ' by ' + d.wa.t + ', part B ' + d.lb.t + ' by ' + d.wb.t;
+        break;
+      case 'circle':
+        var cx = 150, cy = 98, R = 72;
+        shape('circle', { cx: cx, cy: cy, r: R });
+        out.push(sv('circle', { cx: cx, cy: cy, r: 2.5, 'class': 'sf-dim' }));
+        if (m === 'r') {
+          out.push(sv('line', { x1: cx, y1: cy, x2: cx + R, y2: cy, 'class': 'sf-dim' }));
+          out.push(label(cx + R / 2, cy - 12, d.r.t));
+          alt = 'Circle with a radius of ' + d.r.t;
+        } else {
+          out.push(sv('line', { x1: cx - R, y1: cy, x2: cx + R, y2: cy, 'class': 'sf-dim' }));
+          out.push(label(cx, cy - 12, d.d.t));
+          alt = 'Circle ' + d.d.t + ' across';
+        }
+        break;
+      case 'tri':
+        if (m === 'bh') {
+          var b = pick(d, 'b', 4), th = pick(d, 'h', 2.6);
+          f = fitter([[0, 0], [b, th]], BOX);
+          P = [f([0, th]), f([b, th]), f([b / 2, 0])];
+          shape('polygon', { points: poly(P) });
+          var foot = f([b / 2, th]);
+          out.push(sv('line', { x1: P[2][0], y1: P[2][1], x2: foot[0], y2: foot[1], 'class': 'sf-guide' }));
+          out.push(label((P[0][0] + P[1][0]) / 2, P[0][1] + 16, d.b.t));
+          out.push(label(P[2][0] + 14, (P[2][1] + foot[1]) / 2, d.h.t, { rot: -90 }));
+          alt = 'Triangle with a base of ' + d.b.t + ' and a height of ' + d.h.t;
+        } else {
+          var sa = pick(d, 'a', 4), sb = pick(d, 'b', 3.2), sc = pick(d, 'c', 3);
+          var x = (sa * sa + sc * sc - sb * sb) / (2 * sa), yy = sc * sc - x * x;
+          if (!(yy > 0) || res.err) { sa = 4; sb = 3.2; sc = 3; x = (sa * sa + sc * sc - sb * sb) / (2 * sa); yy = sc * sc - x * x; }
+          var y = Math.sqrt(yy);
+          f = fitter([[0, 0], [sa, 0], [x, -y]], BOX);
+          P = [f([0, 0]), f([sa, 0]), f([x, -y])];
+          shape('polygon', { points: poly(P) });
+          out.push(label((P[0][0] + P[1][0]) / 2, P[0][1] + 16, 'a: ' + d.a.t));
+          out.push(label((P[1][0] + P[2][0]) / 2 + 10, (P[1][1] + P[2][1]) / 2, 'b: ' + d.b.t, { anchor: 'start' }));
+          out.push(label((P[0][0] + P[2][0]) / 2 - 10, (P[0][1] + P[2][1]) / 2, 'c: ' + d.c.t, { anchor: 'end' }));
+          alt = 'Triangle with sides of ' + d.a.t + ', ' + d.b.t + ' and ' + d.c.t;
+        }
+        break;
+      case 'trap':
+        var ta = pick(d, 'a', 5), tb = pick(d, 'b', 3), tH = pick(d, 'h', 2.4), lo = Math.min(0, (ta - tb) / 2);
+        f = fitter([[lo, 0], [Math.max(ta, (ta + tb) / 2), tH]], BOX);
+        P = [f([0, tH]), f([ta, tH]), f([(ta + tb) / 2, 0]), f([(ta - tb) / 2, 0])];
+        shape('polygon', { points: poly(P) });
+        var hx = P[3][0];
+        out.push(sv('line', { x1: hx, y1: P[3][1], x2: hx, y2: P[0][1], 'class': 'sf-guide' }));
+        out.push(label((P[0][0] + P[1][0]) / 2, P[0][1] + 16, 'a: ' + d.a.t));
+        out.push(label((P[2][0] + P[3][0]) / 2, P[3][1] - 12, 'b: ' + d.b.t));
+        out.push(label(hx + 14, (P[3][1] + P[0][1]) / 2, d.h.t, { rot: -90 }));
+        alt = 'Trapezoid with parallel sides of ' + d.a.t + ' and ' + d.b.t + ', ' + d.h.t + ' apart';
+        break;
+      case 'ring':
+        if (m === 'round') {
+          var od = pick(d, 'od', 3), idv = pick(d, 'id', 2), R2 = 74, r2 = res.err ? R2 * 0.6 : Math.max(6, R2 * Math.min(idv / od, 0.97));
+          cx = 150; cy = 96;
+          shape('path', { d: 'M' + (cx - R2) + ' ' + cy + 'a' + R2 + ' ' + R2 + ' 0 1 0 ' + 2 * R2 + ' 0a' + R2 + ' ' + R2 + ' 0 1 0 ' + (-2 * R2) + ' 0Z' +
+            'M' + f2(cx - r2) + ' ' + cy + 'a' + f2(r2) + ' ' + f2(r2) + ' 0 1 0 ' + f2(2 * r2) + ' 0a' + f2(r2) + ' ' + f2(r2) + ' 0 1 0 ' + f2(-2 * r2) + ' 0Z' });
+          out.push(sv('line', { x1: f2(cx - r2), y1: cy, x2: f2(cx + r2), y2: cy, 'class': 'sf-dim' }));
+          out.push(label(cx, cy - 12, '⌀ ' + d.id.t));
+          out.push(label(cx, cy + R2 + 16, 'outer ⌀ ' + d.od.t));
+          alt = 'Ring ' + d.od.t + ' across with a hole ' + d.id.t + ' across';
+        } else {
+          var ol = pick(d, 'ol', 5), ow = pick(d, 'ow', 3.4), il = pick(d, 'il', 3.4), iw = pick(d, 'iw', 2);
+          if (res.err) { il = ol * 0.6; iw = ow * 0.6; }
+          f = fitter([[0, 0], [ol, ow]], BOX);
+          P = [f([0, 0]), f([ol, 0]), f([ol, ow]), f([0, ow])];
+          var I = [f([(ol - il) / 2, (ow - iw) / 2]), f([(ol + il) / 2, (ow - iw) / 2]), f([(ol + il) / 2, (ow + iw) / 2]), f([(ol - il) / 2, (ow + iw) / 2])];
+          shape('path', { d: 'M' + poly(P).replace(/ /g, 'L') + 'Z M' + poly(I).replace(/ /g, 'L') + 'Z' });
+          out.push(label((P[0][0] + P[1][0]) / 2, P[2][1] + 16, d.ol.t));
+          out.push(label(P[0][0] - 14, (P[0][1] + P[3][1]) / 2, d.ow.t, { rot: -90 }));
+          out.push(label((I[0][0] + I[1][0]) / 2, I[0][1] + 13, d.il.t));
+          out.push(label(I[1][0] - 13, (I[1][1] + I[2][1]) / 2, d.iw.t, { rot: -90 }));
+          alt = 'Border ' + d.ol.t + ' by ' + d.ow.t + ' round an inner rectangle ' + d.il.t + ' by ' + d.iw.t;
+        }
+        break;
+      case 'sector':
+        var ang = d.ang.v !== null ? d.ang.v : 180, rad = ang * Math.PI / 180;
+        var pts = [[0, 0], [1, 0], [Math.cos(rad), -Math.sin(rad)]];
+        [90, 180, 270].forEach(function (t) { if (t < ang) pts.push([Math.cos(t * Math.PI / 180), -Math.sin(t * Math.PI / 180)]); });
+        f = fitter(pts, { x: 60, y: 30, w: 180, h: 140 });
+        var C = f([0, 0]), S = f([1, 0]), E = f([Math.cos(rad), -Math.sin(rad)]), Rp = S[0] - C[0];
+        if (ang >= 360) shape('circle', { cx: C[0], cy: C[1], r: Rp });
+        else shape('path', { d: 'M' + C[0] + ' ' + C[1] + 'L' + S[0] + ' ' + S[1] + 'A' + Rp + ' ' + Rp + ' 0 ' + (ang > 180 ? 1 : 0) + ' 0 ' + E[0] + ' ' + E[1] + 'Z' });
+        out.push(sv('line', { x1: C[0], y1: C[1], x2: S[0], y2: S[1], 'class': 'sf-dim' }));
+        out.push(label((C[0] + S[0]) / 2, C[1] + 16, d.r.t));
+        out.push(label(C[0] + 6, C[1] - 14, d.ang.t, { anchor: ang > 150 ? 'middle' : 'start' }));
+        alt = (ang === 180 && d.ang.v !== null ? 'Semicircle' : 'Sector of ' + d.ang.t) + ' with a radius of ' + d.r.t;
+        break;
+    }
+    return { nodes: out, alt: (a.op === 's' ? 'Subtracted: ' : '') + alt };
+  }
+
+  // ----- Rendering -----
+  var totalEl = { big: $('#sf-big'), work: $('#sf-work'), msg: $('#sf-total-msg'), note: $('#sf-total-note'), sqft: $('#sf-sqft'), sqm: $('#sf-sqm'), sqyd: $('#sf-sqyd'), acre: $('#sf-acre'), ha: $('#sf-ha'), haStat: $('#sf-ha-stat') };
+  var last = null;
+  function setText(e, t) { if (e.textContent !== t) e.textContent = t; }
+  function areaName(a, i) { return a.name.trim() || 'Area ' + (i + 1); }
+
+  function render(showErrors) {
+    var n = state.areas.length, results = [];
+    // Decimal commas in the output when the visitor types them and no decimal points.
+    var sawComma = false, sawPoint = false;
+    state.areas.forEach(function (a) {
+      var res = compute(a);
+      results.push(res);
+      res.fields.forEach(function (f) { var p = res.parsed[f.key]; if (p.r) { sawComma = sawComma || p.r.comma; sawPoint = sawPoint || p.r.point; } });
+    });
+    var cost = readCost();
+    sawComma = sawComma || cost.comma; sawPoint = sawPoint || cost.point;
+    comma = sawComma && !sawPoint;
+
+    var pu = primary(), sum = ZERO, plus = ZERO, minus = ZERO, terms = [], notCounted = [], badAreas = [], missingAreas = [], approx = false;
+    state.areas.forEach(function (a, i) {
+      var res = results[i], e = a.el, nm = areaName(a, i);
+      a.res = res;
+      // Heading, names and the place in the list.
+      setText(e.h, (i + 1) + '. ' + nm);
+      e.li.classList.toggle('sf-minus', a.op === 's');
+      $$('label .visually-hidden', e.li).forEach(function (s) { setText(s, ', area ' + (i + 1)); });
+      $$('button', e.tools).forEach(function (b) {
+        var act = b.dataset.act;
+        b.setAttribute('aria-label', b.textContent + ': ' + (i + 1) + '. ' + nm);
+        if (act === 'up' || act === 'down') {
+          var edge = act === 'up' ? i === 0 : i === n - 1;
+          if (edge) b.setAttribute('aria-disabled', 'true'); else b.removeAttribute('aria-disabled');
+        }
+        if (act === 'dup') b.disabled = n >= MAX_AREAS;
+      });
+      // Readings and errors.
+      res.fields.forEach(function (f) {
+        var inp = e.dims.querySelector('[data-f="' + f.key + '"]'), read = inp && $('#' + inp.id + '-read'), p = res.parsed[f.key];
+        if (!read) return;
+        setText(read, p.r && !p.r.error && !res.bad[f.key] && !p.err && !f.deg && !obvious(p.r) ? readingText(p.r) : '');
+      });
+      var visible = !!res.err && (showErrors || e.msg.textContent !== '');
+      res.fields.forEach(function (f) {
+        var inp = e.dims.querySelector('[data-f="' + f.key + '"]');
+        if (!inp) return;
+        if (visible && res.bad[f.key]) inp.setAttribute('aria-invalid', 'true'); else inp.removeAttribute('aria-invalid');
+      });
+      setText(e.msg, visible ? res.err : '');
+      // Subtotal, working and sketch.
+      var sub;
+      if (res.value !== null) {
+        var t = M.format(areaIn(res.value, pu), { places: 2, comma: comma });
+        if (!t.exact) approx = true;
+        sub = (a.op === 's' ? '−' + t.text + ' ' + SYM[pu] + ' (subtracted)' : t.text + ' ' + SYM[pu]);
+        if (a.op === 's') { sum = M.sub(sum, res.value); minus = M.add(minus, res.value); }
+        else { sum = M.add(sum, res.value); plus = M.add(plus, res.value); }
+        terms.push((a.op === 's' ? '− ' : terms.length ? '+ ' : '') + t.text);
+        setText(e.cap, formula(a, res));
+      } else {
+        // A mistake is named once its message shows (when typing pauses).
+        sub = visible ? 'Not counted until the mistake is fixed' : res.err ? 'Not counted yet' : 'Not counted yet: enter the ' + res.missing.map(function (f) { return f.deg ? 'angle' : f.label.toLowerCase(); }).join(', ').replace(/, ([^,]*)$/, ' and $1');
+        notCounted.push(nm);
+        (visible ? badAreas : missingAreas).push(nm);
+        setText(e.cap, '');
+      }
+      setText(e.sub, sub);
+      e.sub.classList.toggle('sf-none', res.value === null);
+      var sk = JSON.stringify([a.shape, modeOf(a), a.op, state.unit, comma, res.fields.map(function (f) { var p = res.parsed[f.key]; return p.q && !res.bad[f.key] ? M.format(p.q, { places: 9 }).text : '?'; })]);
+      if (sk !== a.svgKey) {
+        a.svgKey = sk;
+        var dr = drawSketch(a, res);
+        e.svg.textContent = '';
+        dr.nodes.forEach(function (node) { e.svg.appendChild(node); });
+        e.svg.setAttribute('aria-label', 'Sketch. ' + dr.alt + '.');
+      }
+    });
+
+    // The total.
+    var counted = n - notCounted.length, totalErr = '';
+    if (M.sign(sum) < 0) totalErr = 'The subtracted areas (' + areaText(minus, pu) + ') are larger than the added ones (' + areaText(plus, pu) + '). Check which areas are set to Subtracted.';
+    var ok = counted > 0 && !totalErr;
+    setText(totalEl.big, ok ? areaText(sum, pu) : '–');
+    var bigFmt = ok ? M.format(areaIn(sum, pu), { places: 2 }) : null;
+    setText(totalEl.work, ok && counted > 1 ? terms.join(' ') + (approx || !bigFmt.exact ? ' ≈ ' : ' = ') + areaText(sum, pu) : ok ? 'From 1 area.' : '');
+    setText(totalEl.msg, totalErr || (badAreas.length ? 'Not counted until its mistake is fixed: ' + badAreas.join(', ') + '.' : ''));
+    setText(totalEl.note, missingAreas.length ? 'Not counted yet: ' + missingAreas.join(', ') + '.' : '');
+    ['sqft', 'sqm', 'sqyd', 'acre', 'ha'].forEach(function (u) { setText(totalEl[u], ok ? num(areaIn(sum, u), u === 'acre' || u === 'ha' ? 4 : 2) : '–'); });
+    totalEl.haStat.hidden = !METRIC[state.unit];
+    last = { results: results, sum: ok ? sum : null, pu: pu, notCounted: notCounted, totalErr: totalErr, terms: terms, approx: approx };
+    renderCost(cost, showErrors);
+    $('#sf-add').disabled = n >= MAX_AREAS;
+    $('#sf-max').hidden = n < MAX_AREAS;
+    return last;
+  }
+
+  // ----- Flooring and cost -----
+  var wasteIn = $('#sf-waste'), covIn = $('#sf-cov'), covU = $('#sf-cov-u'), priceIn = $('#sf-price'), priceU = $('#sf-price-u');
+  function readCost() {
+    var c = { comma: false, point: false, errs: [], bad: [], read: dict() };
+    function rd(inp, o, label, check) {
+      var r = M.parseNumber(inp.value, Object.assign({ decimalComma: decComma, max: NUM_MAX }, o));
+      c.read[inp.id] = r && !r.error && r.ambiguous ? r : null; // "1,250": say how it was read
+      if (!r) return null;
+      if (r.error) { c.errs.push(label + ': ' + r.message); c.bad.push(inp); return null; }
+      c.comma = c.comma || r.comma; c.point = c.point || r.point;
+      var e = check(r.value);
+      if (e) { c.errs.push(e); c.bad.push(inp); return null; }
+      return r;
+    }
+    var w = rd(wasteIn, { percent: true }, 'Waste allowance', function (v) { return M.cmp(v, HUNDRED) > 0 ? 'The waste allowance must be between 0 and 100%.' : ''; });
+    c.waste = w ? w.value : c.bad.indexOf(wasteIn) === -1 ? ZERO : null; // an empty box: no waste
+    var cv = rd(covIn, {}, 'Coverage per box', function (v) { return M.sign(v) <= 0 ? 'The coverage per box must be more than 0.' : M.cmp(v, Q(1000000)) > 0 ? 'The coverage per box must be at most 1,000,000.' : ''; });
+    c.cov = cv ? cv.value : null;
+    var pr = rd(priceIn, { currency: true }, 'Price', function (v) { return M.cmp(v, Q(1000000000)) > 0 ? 'The price must be at most 1,000,000,000.' : ''; });
+    c.price = pr ? pr.value : null;
+    c.symbol = pr ? pr.symbol : '';
+    c.after = pr ? pr.symbolAfter : false;
+    return c;
+  }
+  function money(x, c) {
+    var t = num(x, 2, true);
+    return c.symbol ? (c.after ? t + ' ' + c.symbol : c.symbol + t) : t;
+  }
+  var costOut = $('#sf-cost-out'), costMsg = $('#sf-cost-msg');
+  function renderCost(c, showErrors) {
+    var visible = c.errs.length && (showErrors || costMsg.textContent !== '');
+    [wasteIn, covIn, priceIn].forEach(function (inp) { if (visible && c.bad.indexOf(inp) !== -1) inp.setAttribute('aria-invalid', 'true'); else inp.removeAttribute('aria-invalid'); });
+    setText(costMsg, visible ? c.errs[0] : '');
+    [wasteIn, covIn, priceIn].forEach(function (inp) {
+      var r = c.read[inp.id];
+      setText($('#' + inp.id + '-read'), r ? 'Read as ' + M.format(r.value, { places: 6, comma: comma, group: false }).text + (r.comma ? ', with a decimal comma' : ', with a comma between thousands') : '');
+    });
+    $$('.sf-presets .btn').forEach(function (b) { b.setAttribute('aria-pressed', c.waste !== null && M.cmp(c.waste, Q(+b.dataset.w)) === 0 ? 'true' : 'false'); });
+    var lines = [], sum = last.sum, pu = last.pu;
+    c.lines = lines;
+    if (sum !== null && c.waste !== null) {
+      var factor = M.add(Q(1), M.div(c.waste, HUNDRED)), buy = M.mul(sum, factor);
+      c.buy = buy;
+      lines.push({ id: 'sf-buy', k: 'With ' + num(c.waste, 4) + '% waste', v: areaText(buy, pu), w: areaText(sum, pu) + ' × ' + num(factor, 4) });
+      if (c.cov !== null) {
+        var cu = covU.value === 'sqm' ? 'sqm' : 'sqft', per = M.fromUnit(c.cov, 'area', cu);
+        var exactBoxes = M.div(buy, per), boxes = M.ceil(exactBoxes), covered = M.mul(per, Q(boxes)), left = M.sub(covered, buy);
+        c.boxes = boxes; c.covered = covered; c.left = left; c.cu = cu;
+        var eb = M.format(exactBoxes, { places: 2, comma: comma });
+        lines.push({ id: 'sf-boxes', k: 'Boxes', v: boxes.toString(), w: areaText(buy, cu) + ' ÷ ' + num(c.cov, 4) + ' ' + SYM[cu] + (eb.exact ? ' = ' : ' ≈ ') + eb.text +
+          (M.isRational(exactBoxes) && M.floor(exactBoxes) === boxes ? '' : ', rounded up') + '; ' + boxes + ' × ' + num(c.cov, 4) + ' = ' + areaText(covered, cu) + ', ' + areaText(left, cu) + ' left over' });
+      }
+      if (c.price !== null) {
+        var pUnit = priceU.value;
+        if (pUnit === 'box') {
+          if (c.cov === null) lines.push({ id: 'sf-cost', k: 'Cost', v: '–', w: 'Enter the coverage per box to price by the box.' });
+          else { var cb = M.mul(c.price, Q(c.boxes)); lines.push({ id: 'sf-cost', k: 'Cost of ' + c.boxes + (c.boxes === 1n ? ' box' : ' boxes'), v: money(cb, c), w: c.boxes + ' × ' + money(c.price, c), n: cb }); }
+        } else {
+          var u2 = pUnit === 'sqm' ? 'sqm' : pUnit === 'sqyd' ? 'sqyd' : 'sqft';
+          var ca = M.mul(areaIn(buy, u2), c.price);
+          lines.push({ id: 'sf-cost', k: 'Cost of the area with waste', v: money(ca, c), w: areaText(buy, u2) + ' × ' + money(c.price, c) + ' per ' + SYM[u2], n: ca });
+          if (c.cov !== null) {
+            var cf = M.mul(areaIn(c.covered, u2), c.price);
+            lines.push({ id: 'sf-cost-boxes', k: 'Cost of ' + c.boxes + (c.boxes === 1n ? ' full box' : ' full boxes'), v: money(cf, c), w: areaText(c.covered, u2) + ' × ' + money(c.price, c) + ' per ' + SYM[u2], n: cf });
+          }
+        }
+      }
+    }
+    var key = JSON.stringify(lines.map(function (l) { return [l.id, l.k, l.v, l.w]; }));
+    if (key !== costOut.dataset.key) {
+      costOut.dataset.key = key;
+      costOut.textContent = '';
+      lines.forEach(function (l) {
+        var li = el('li'); li.id = l.id;
+        li.appendChild(document.createTextNode(l.k + ': '));
+        li.appendChild(el('b', null, l.v));
+        if (l.w) li.appendChild(el('span', 'sf-w', l.w));
+        costOut.appendChild(li);
+      });
+    }
+    last.cost = c;
+  }
+
+  // ----- Text for Copy, the CSV and screen readers -----
+  function dimsText(a, res) {
+    var parts = res.fields.map(function (f) {
+      var p = res.parsed[f.key];
+      return { label: f.label, t: p.q ? (f.deg ? num(p.q, 4) + '°' : lenText(p.q)) : (vals(a)[f.key] || '').trim() || '?' };
+    });
+    function g(i) { return parts[i] ? parts[i].t : '?'; }
+    var m = modeOf(a);
+    switch (a.shape) {
+      case 'rect': return g(0) + ' × ' + g(1);
+      case 'square': return g(0) + ' × ' + g(0);
+      case 'lshape': return 'A ' + g(0) + ' × ' + g(1) + ', B ' + g(2) + ' × ' + g(3);
+      case 'circle': return (m === 'r' ? 'radius ' : 'diameter ') + g(0);
+      case 'tri': return m === 'bh' ? 'base ' + g(0) + ', height ' + g(1) : 'sides ' + g(0) + ', ' + g(1) + ', ' + g(2);
+      case 'trap': return 'sides ' + g(0) + ' and ' + g(1) + ', height ' + g(2);
+      case 'ring': return m === 'round' ? 'outer diameter ' + g(0) + ', inner ' + g(1) : 'outer ' + g(0) + ' × ' + g(1) + ', inner ' + g(2) + ' × ' + g(3);
+      case 'sector': return 'radius ' + g(0) + ', ' + g(1);
+    }
+    return '';
+  }
+  // The shape as a word: "Semicircle" for a sector of 180°, "Border" for a rectangular ring.
+  function shapeName(a, lower) {
+    var s = SHAPES[a.shape].name;
+    if (a.shape === 'sector') { var p = a.res && a.res.parsed.ang; s = p && p.q && M.cmp(p.q, Q(180)) === 0 ? 'Semicircle' : 'Sector'; }
+    if (a.shape === 'ring') s = modeOf(a) === 'rect' ? 'Border' : 'Ring';
+    return lower && a.shape !== 'lshape' ? s.toLowerCase() : s;
+  }
+  function summary() {
+    var L = render(true), pu = L.pu, out = ['Areas, measured in ' + UNIT[state.unit].name + ':'];
+    state.areas.forEach(function (a, i) {
+      var res = L.results[i];
+      out.push((i + 1) + '. ' + areaName(a, i) + ': ' + shapeName(a, true) + ' ' + dimsText(a, res) + (a.op === 's' ? ', subtracted' : '') +
+        (res.value !== null ? ' = ' + (a.op === 's' ? '−' : '') + areaText(res.value, pu) : ' (not counted)'));
+    });
+    if (L.totalErr) out.push('Total: ' + L.totalErr);
+    else if (L.sum !== null) {
+      out.push('Total: ' + ['sqft', 'sqm', 'sqyd', 'acre'].concat(METRIC[state.unit] ? ['ha'] : []).map(function (u) { return areaText(L.sum, u); }).join(' = '));
+      if (L.notCounted.length) out.push('Not counted: ' + L.notCounted.join(', '));
+      (L.cost.lines || []).forEach(function (l) { out.push(l.k + ': ' + l.v + (l.w ? ' (' + l.w + ')' : '')); });
+    } else out.push('Total: no area complete yet');
+    return out.join('\n');
+  }
+  function plainNum(x, places) { return M.format(x, { places: places, group: false, minus: '-' }).text; }
+  function csvCell(v) {
+    var s = String(v == null ? '' : v);
+    if (/^[=+\-@\t\r]/.test(s) && !/^-?\d+(?:\.\d+)?$/.test(s)) s = "'" + s; // a spreadsheet would run it as a formula
+    return /[",\r\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s;
+  }
+  function csv() {
+    var L = render(true), rows = [['Area', 'Name', 'Shape', 'Counted as', 'Sizes (' + UNIT[state.unit].name + ')', 'Area (sq ft)', 'Area (m²)']];
+    state.areas.forEach(function (a, i) {
+      var res = L.results[i], v = res.value, sg = a.op === 's' ? M.neg : function (x) { return x; };
+      rows.push([i + 1, areaName(a, i), shapeName(a), a.op === 's' ? 'Subtracted' : 'Added', dimsText(a, res),
+        v !== null ? plainNum(sg(areaIn(v, 'sqft')), 2) : 'not counted', v !== null ? plainNum(sg(areaIn(v, 'sqm')), 2) : 'not counted']);
+    });
+    if (L.sum !== null) {
+      rows.push(['', 'Total', '', '', '', plainNum(areaIn(L.sum, 'sqft'), 2), plainNum(areaIn(L.sum, 'sqm'), 2)]);
+      rows.push([]);
+      rows.push(['Item', 'Value', 'Unit']);
+      rows.push(['Total', plainNum(areaIn(L.sum, 'sqyd'), 2), 'sq yd']);
+      rows.push(['Total', plainNum(areaIn(L.sum, 'acre'), 4), 'acres']);
+      if (METRIC[state.unit]) rows.push(['Total', plainNum(areaIn(L.sum, 'ha'), 4), 'ha']);
+      var c = L.cost;
+      if (c.buy) {
+        rows.push(['Waste allowance', plainNum(c.waste, 4), '%']);
+        rows.push(['Area with waste', plainNum(areaIn(c.buy, L.pu), 2), SYM[L.pu]]);
+      }
+      if (c.buy && c.boxes !== undefined) {
+        rows.push(['Coverage per box', plainNum(c.cov, 4), SYM[c.cu]]);
+        rows.push(['Boxes', c.boxes.toString(), 'boxes']);
+        rows.push(['Left over', plainNum(areaIn(c.left, c.cu), 2), SYM[c.cu]]);
+      }
+      if (c.buy && c.price !== null) {
+        rows.push(['Price', plainNum(c.price, 4), priceU.value === 'box' ? 'per box' : 'per ' + SYM[priceU.value]]);
+        (c.lines || []).forEach(function (l) { if (l.n) rows.push([l.k, plainNum(l.n, 2), c.symbol]); });
+      }
+    } else if (L.totalErr) rows.push(['', 'Total', L.totalErr]);
+    return '\uFEFF' + rows.map(function (r) { return r.map(csvCell).join(','); }).join('\r\n') + '\r\n';
+  }
+
+  // ----- Announcements: once typing pauses, and only when the text changes -----
+  var statusEl = $('#sf-status'), statusTimer = null;
+  function statusText() {
+    if (!last) return '';
+    var errA = state.areas.filter(function (a) { return a.el.msg.textContent; })[0];
+    if (errA) return errA.el.msg.textContent;
+    if (last.totalErr) return last.totalErr;
+    if (last.sum === null) return 'No total yet.';
+    var t = M.format(areaIn(last.sum, last.pu), { places: 2, comma: comma }).text + ' ' + WORDS[last.pu];
+    // A mistake in the flooring boxes is said too, as it is shown.
+    return 'Total ' + t + (last.notCounted.length ? ', without ' + last.notCounted.join(', ') : '') + '.' + (costMsg.textContent ? ' ' + costMsg.textContent : '');
+  }
+  function say(now) {
+    clearTimeout(statusTimer);
+    statusTimer = setTimeout(function () { var t = statusText(); if (statusEl.textContent !== t) statusEl.textContent = t; }, now ? 0 : 1200);
+  }
+  var showErrorsLater = TT.debounce(function () { render(true); say(); }, 900);
+
+  // ----- The page address holds the list, so a link brings it back -----
+  var dirty = false, written = null, saveTimer = null, hashNote = $('#sf-hash-note');
+  function enc(s) { return encodeURIComponent(s); }
+  function stateString() {
+    var parts = ['v=1', 'u=' + state.unit];
+    parts.push('a=' + state.areas.map(function (a) {
+      var v = vals(a);
+      return [enc(cut(a.name, NAME_MAX)), SHAPES[a.shape].code, a.op, modeOf(a)].concat(fieldsOf(a).map(function (f) { return enc(v[f.key] || ''); })).join(',');
+    }).join(';'));
+    parts.push('w=' + enc(cut(wasteIn.value, NUM_MAX + 1)), 'c=' + enc(cut(covIn.value, NUM_MAX + 1)), 'cu=' + covU.value, 'p=' + enc(cut(priceIn.value, NUM_MAX + 1)), 'pu=' + priceU.value);
+    parts.push('d=' + (decComma ? 'c' : 'p'));
+    return parts.join('&');
+  }
+  function note(t) { setText(hashNote, t); }
+  function save() {
+    clearTimeout(saveTimer);
+    if (!dirty) return;
+    var s = stateString();
+    if (s.length > HASH_MAX) {
+      if (written !== '') { history.replaceState(null, '', location.pathname + location.search); written = ''; }
+      note('This list is too long to keep in the page address, so a link or a reload would lose it. Download the CSV to keep a copy.');
+      return;
+    }
+    if (hashNote.textContent) note('');
+    if (s !== written) { history.replaceState(null, '', '#' + s); written = s; }
+  }
+  function saveSoon() { clearTimeout(saveTimer); saveTimer = setTimeout(save, 400); }
+  function dec1(x) { try { return decodeURIComponent(x || ''); } catch (e) { return ''; } }
+  function readHash() {
+    var h = location.hash.slice(1);
+    if (!h) return null;
+    if (h.length > HASH_MAX) { note('The page address holds more than this page can read, so the example is shown instead.'); return null; }
+    var o = dict();
+    h.split('&').forEach(function (kv) { var i = kv.indexOf('='); if (i > 0) o[kv.slice(0, i)] = kv.slice(i + 1); });
+    if (o.v !== '1' || o.a === undefined) return null;
+    var st = { unit: UNIT[o.u] ? o.u : 'ft', areas: [] };
+    o.a.split(';').slice(0, MAX_AREAS).forEach(function (s) {
+      if (!s) return;
+      var p = s.split(',').slice(0, 12).map(dec1), shape = BY_CODE[p[1]] || 'rect', spec = SHAPES[shape];
+      var mode = spec.modes ? (spec.modes.some(function (m) { return m[0] === p[3]; }) ? p[3] : spec.modes[0][0]) : '';
+      st.areas.push({ name: cut(p[0], NAME_MAX), shape: shape, op: p[2] === 's' ? 's' : 'a', mode: mode, values: p.slice(4).map(function (x) { return cut(x, TEXT_MAX); }) });
+    });
+    st.w = cut(dec1(o.w), NUM_MAX); st.c = cut(dec1(o.c), NUM_MAX); st.p = cut(dec1(o.p), NUM_MAX);
+    st.cu = o.cu === 'sqm' ? 'sqm' : 'sqft';
+    st.pu = o.pu === 'sqm' || o.pu === 'sqyd' || o.pu === 'box' ? o.pu : 'sqft';
+    st.dc = o.d === 'c' ? true : o.d === 'p' ? false : null;
+    return st;
+  }
+  function apply(st) {
+    listEl.textContent = '';
+    state.areas = [];
+    decComma = st && st.dc !== null ? st.dc : LOCALE_COMMA;
+    if (!st) {
+      state.unit = 'ft';
+      EXAMPLE.forEach(function (o) { state.areas.push(newArea(o)); });
+      wasteIn.value = '10'; covIn.value = ''; priceIn.value = ''; covU.value = 'sqft'; priceU.value = 'sqft';
+    } else {
+      state.unit = st.unit;
+      (st.areas.length ? st.areas : [{}]).forEach(function (o) { state.areas.push(newArea(o)); });
+      wasteIn.value = st.w; covIn.value = st.c; priceIn.value = st.p; covU.value = st.cu; priceU.value = st.pu;
+    }
+    unitSel.value = state.unit;
+    unitSel.dataset.was = state.unit;
+    setUnitHint();
+    state.areas.forEach(function (a) { listEl.appendChild(build(a)); });
+    convertUndo = null;
+    setText($('#sf-convert-note'), '');
+    hideUndo();
+  }
+  function setUnitHint() { setText($('#sf-unit-hint'), UNIT[state.unit].hint); }
+
+  // ----- Changing the unit converts what was typed -----
+  var convertUndo = null;
+  function snapshot() { return state.areas.map(function (a) { return JSON.stringify(a.vals); }); }
+  function convertText(q, to) {
+    if (to === 'ft' || to === 'in') { var fi = M.feetInches(q, { marks: to === 'ft', inchesOnly: to === 'in' }); return { t: to === 'in' ? fi.text.replace(/ in$/, '') : fi.text, exact: fi.exact }; }
+    var o = { places: CONVERT_PLACES[to], comma: comma, group: false }, f = M.format(M.toUnit(q, 'length', to), o);
+    // "3,048" would read as 3048 where a comma groups thousands: keep the fourth decimal, "3,0480".
+    var r = M.parseNumber(f.text);
+    if (r && r.ambiguous) { o.trim = false; f = M.format(M.toUnit(q, 'length', to), o); }
+    return { t: f.text, exact: f.exact };
+  }
+  // Every length an area holds is converted, also those of shapes not shown
+  // now, but the counts are of the boxes on screen.
+  function convertArea(a, from, to) {
+    var shown = slot(a), out = { converted: 0, rounded: 0 };
+    for (var k in a.vals) {
+      var shape = k.split(':')[0], v = a.vals[k];
+      for (var f in v) {
+        if (f === 'ang' && shape === 'sector') continue;
+        var r = M.parseLength(v[f], { unit: from, decimalComma: decComma });
+        if (!r || r.error) continue;
+        var c = convertText(r.value, to);
+        v[f] = c.t;
+        if (k !== shown) continue;
+        out.converted++;
+        if (!c.exact) out.rounded++;
+      }
+    }
+    return out;
+  }
+  function changeUnit(to) {
+    var from = state.unit;
+    if (to === from || !UNIT[to]) return;
+    var before = snapshot(), converted = 0, rounded = 0;
+    if (convertUndo && convertUndo.from === to && convertUndo.to === from && convertUndo.after.join('\u0000') === before.join('\u0000')) {
+      state.areas.forEach(function (a, i) { a.vals = Object.assign(dict(), JSON.parse(convertUndo.before[i]) || {}); });
+      state.unit = to;
+      convertUndo = null;
+      afterUnit('Back to ' + UNIT[to].name + ', as you typed them.');
+      return;
+    }
+    state.areas.forEach(function (a) { var c = convertArea(a, from, to); converted += c.converted; rounded += c.rounded; });
+    state.unit = to;
+    convertUndo = { from: from, to: to, before: before, after: snapshot() };
+    var precision = dict({ ft: 'the nearest 1/16 in', 'in': 'the nearest 1/16 in', yd: '4 decimal places', m: 'the nearest 0.1 mm', cm: 'the nearest 0.1 mm', mm: 'the nearest 0.1 mm' })[to];
+    afterUnit(converted ? 'Converted ' + converted + (converted === 1 ? ' length' : ' lengths') + ' to ' + UNIT[to].name + '.' +
+      (rounded ? ' ' + rounded + (rounded === 1 ? ' was' : ' were') + ' rounded to ' + precision + '; switch back to ' + UNIT[from].name + ' to get what you typed.' : '') : 'Lengths are now read in ' + UNIT[to].name + '.');
+  }
+  function afterUnit(msg) {
+    unitSel.value = state.unit;
+    unitSel.dataset.was = state.unit;
+    setUnitHint();
+    state.areas.forEach(buildDims);
+    dirty = true;
+    render(false);
+    setText($('#sf-convert-note'), msg);
+    saveSoon();
+    say();
+  }
+
+  // ----- Undo for Remove and Start a new list -----
+  var undo = null;
+  function showUndo(text, data) {
+    data.unit = state.unit; // what a bare number in the areas meant
+    undo = data;
+    setText($('#sf-undo-text'), text);
+    $('#sf-undo').hidden = false;
+  }
+  function hideUndo() { undo = null; $('#sf-undo').hidden = true; }
+
+  // ----- Events -----
+  function areaOf(node) { var li = node.closest && node.closest('.sf-area'); return li ? state.areas.filter(function (a) { return a.el.li === li; })[0] : null; }
+  function changed(showNow) { dirty = true; render(!!showNow); if (!showNow) showErrorsLater(); say(); saveSoon(); }
+  listEl.addEventListener('input', function (e) {
+    var t = e.target, a = areaOf(t);
+    if (!a) return;
+    // A box holds at most 60 characters, but a script or an old browser can put
+    // in more: a name is cut, and a size keeps one character too many, so it
+    // is still refused as too long, before any pattern looks at it.
+    if (t === a.el.name) {
+      if (t.value.length > NAME_MAX) t.value = cut(t.value, NAME_MAX);
+      a.name = t.value;
+    } else if (t.dataset.f) vals(a)[t.dataset.f] = t.value.length > TEXT_MAX ? t.value.slice(0, TEXT_MAX + 1) : t.value;
+    changed(false);
+  });
+  listEl.addEventListener('change', function (e) {
+    var t = e.target, a = areaOf(t);
+    if (!a) return;
+    if (t === a.el.shape) { if (SHAPES[t.value]) { a.shape = t.value; buildDims(a); } }
+    else if (t === a.el.op) a.op = t.value === 's' ? 's' : 'a';
+    else if (t.classList.contains('sf-mode')) { a.mode[a.shape] = t.value; buildDims(a); }
+    changed(true);
+  });
+  listEl.addEventListener('keydown', function (e) {
+    if (e.key === 'Enter' && e.target.matches('input')) { render(true); say(true); }
+  });
+  listEl.addEventListener('focusout', function (e) {
+    if (e.target.matches('input') && areaOf(e.target)) render(true);
+  });
+  listEl.addEventListener('click', function (e) {
+    var b = e.target.closest('button'), a = b && areaOf(b);
+    if (!a) return;
+    var i = state.areas.indexOf(a), act = b.dataset.act;
+    if (b.dataset.ang) {
+      vals(a).ang = b.dataset.ang;
+      var inp = a.el.dims.querySelector('[data-f="ang"]');
+      if (inp) inp.value = b.dataset.ang;
+      changed(true);
+      return;
+    }
+    if (act === 'up' || act === 'down') {
+      var j = act === 'up' ? i - 1 : i + 1;
+      if (j < 0 || j >= state.areas.length) { TT.announce(areaName(a, i) + ' is already ' + (act === 'up' ? 'first.' : 'last.')); return; }
+      state.areas.splice(i, 1);
+      state.areas.splice(j, 0, a);
+      if (act === 'up') listEl.insertBefore(a.el.li, state.areas[j + 1].el.li);
+      else listEl.insertBefore(a.el.li, state.areas[j - 1].el.li.nextSibling);
+      b.focus();
+      hideUndo();
+      changed(false);
+      TT.announce(areaName(a, j) + ' moved to place ' + (j + 1) + ' of ' + state.areas.length + '.');
+      return;
+    }
+    if (e.detail > 1) return; // the second click of a double click
+    if (act === 'dup') {
+      if (state.areas.length >= MAX_AREAS) return;
+      var copy = newArea({ name: cut(a.name ? a.name + ' (copy)' : '', NAME_MAX), shape: a.shape, op: a.op });
+      copy.mode = Object.assign(dict(), a.mode);
+      for (var k in a.vals) copy.vals[k] = Object.assign(dict(), a.vals[k]);
+      state.areas.splice(i + 1, 0, copy);
+      listEl.insertBefore(build(copy), a.el.li.nextSibling);
+      hideUndo();
+      changed(false);
+      copy.el.name.focus();
+      TT.announce('Copy added as area ' + (i + 2) + '.');
+    } else if (act === 'del') {
+      var name = areaName(a, i);
+      state.areas.splice(i, 1);
+      a.el.li.remove();
+      showUndo('Removed ' + name + '.', { kind: 'one', area: a, at: i });
+      changed(false);
+      var next = state.areas[i] || state.areas[i - 1];
+      if (next) next.el.h.focus(); else $('#sf-add').focus();
+      TT.announce(name + ' removed. ' + (state.areas.length === 1 ? '1 area is left.' : state.areas.length + ' areas are left.') + ' Undo follows the list.');
+    }
+  });
+  $('#sf-undo-btn').addEventListener('click', function (e) {
+    if (!undo || e.detail > 1) return;
+    var u = undo;
+    hideUndo();
+    // Areas taken away before the unit changed come back in the unit of the list.
+    (u.kind === 'one' ? [u.area] : u.areas).forEach(function (a) { if (u.unit !== state.unit) convertArea(a, u.unit, state.unit); });
+    if (u.kind === 'one') {
+      if (state.areas.length >= MAX_AREAS) return;
+      var at = Math.min(u.at, state.areas.length);
+      state.areas.splice(at, 0, u.area);
+      listEl.insertBefore(u.area.el.li, state.areas[at + 1] ? state.areas[at + 1].el.li : null);
+      buildDims(u.area);
+      changed(false);
+      u.area.el.h.focus();
+      TT.announce(areaName(u.area, at) + ' is back.');
+    } else {
+      listEl.textContent = '';
+      state.areas = u.areas;
+      state.areas.forEach(function (a) { listEl.appendChild(a.el.li); buildDims(a); });
+      changed(false);
+      if (state.areas[0]) state.areas[0].el.h.focus();
+      TT.announce('The list is back.');
+    }
+  });
+  $('#sf-add').addEventListener('click', function (e) {
+    if (e.detail > 1 || state.areas.length >= MAX_AREAS) return;
+    var a = newArea({});
+    state.areas.push(a);
+    listEl.appendChild(build(a));
+    hideUndo();
+    changed(false);
+    a.el.name.focus();
+    TT.announce('Area ' + state.areas.length + ' added.');
+  });
+  $('#sf-clear').addEventListener('click', function (e) {
+    if (e.detail > 1) return;
+    var old = state.areas;
+    listEl.textContent = '';
+    state.areas = [newArea({})];
+    listEl.appendChild(build(state.areas[0]));
+    showUndo('Started a new list.', { kind: 'all', areas: old });
+    changed(false);
+    state.areas[0].el.name.focus();
+    TT.announce('New list started with one empty area. Undo follows the list.');
+  });
+  unitSel.addEventListener('change', function () { changeUnit(unitSel.value); });
+  [wasteIn, covIn, priceIn].forEach(function (inp) {
+    inp.addEventListener('input', function () { changed(false); });
+    inp.addEventListener('change', function () { render(true); });
+    inp.addEventListener('keydown', function (e) { if (e.key === 'Enter') { render(true); say(true); } });
+  });
+  [covU, priceU].forEach(function (s) { s.addEventListener('change', function () { changed(true); }); });
+  $$('.sf-presets .btn').forEach(function (b) {
+    b.addEventListener('click', function () { wasteIn.value = b.dataset.w; changed(true); });
+  });
+  $('#sf-copy').addEventListener('click', function (e) { if (e.detail > 1) return; TT.copy(summary(), $('#sf-copy')); });
+  $('#sf-csv').addEventListener('click', function (e) {
+    if (e.detail > 1) return;
+    TT.download('square-footage.csv', csv(), 'text/csv;charset=utf-8');
+    TT.flash($('#sf-csv'), 'Downloaded');
+  });
+  $('#sf-link').addEventListener('click', function (e) {
+    if (e.detail > 1) return;
+    render(true); dirty = true; save();
+    if (written === '') { TT.flash($('#sf-link'), 'Too long for a link'); return; }
+    TT.copy(location.href, $('#sf-link'));
+  });
+
+  // Back and Forward can bring back boxes the browser filled in itself, after
+  // this script ran: read them all again and show results for what they hold.
+  function syncFromBoxes() {
+    if (UNIT[unitSel.value] && unitSel.value !== state.unit) { unitSel.value = state.unit; }
+    state.areas.forEach(function (a) {
+      a.name = a.el.name.value;
+      if (SHAPES[a.el.shape.value]) a.shape = a.el.shape.value;
+      a.op = a.el.op.value === 's' ? 's' : 'a';
+      var m = a.el.modes.querySelector('.sf-mode');
+      if (m) a.mode[a.shape] = m.value;
+      $$('[data-f]', a.el.dims).forEach(function (inp) { vals(a)[inp.dataset.f] = inp.value; });
+    });
+  }
+  window.addEventListener('pageshow', function () { syncFromBoxes(); render(false); });
+  window.addEventListener('pagehide', save);
+  window.addEventListener('hashchange', function () {
+    if (location.hash.slice(1) === written) return;
+    apply(readHash());
+    written = location.hash.slice(1);
+    dirty = false;
+    render(false);
+    say(true);
+  });
+
+  apply(readHash());
+  written = location.hash.slice(1) || null;
+  render(false);
+})();
+{% endraw %}
+</script>
